@@ -1,0 +1,285 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f4f6fa;
+  color: #172f46;
+  font:
+    15px/1.5 'Segoe UI',
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+header,
+.card,
+.stats section,
+details section {
+  background: white;
+  border: 1px solid #dfe6ee;
+}
+nav,
+main {
+  max-width: 1100px;
+  margin: auto;
+  padding: 18px 24px;
+}
+nav,
+.bar,
+.line,
+.choice,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+nav {
+  gap: 24px;
+}
+nav strong,
+.auth:before {
+  font-size: 24px;
+  color: #08756d;
+  letter-spacing: -1px;
+  font-weight: 800;
+  margin-right: 20px;
+}
+a {
+  color: #08756d;
+  text-decoration: none;
+  font-weight: 600;
+}
+nav a {
+  color: #596b7b;
+}
+.active,
+a:hover {
+  color: #08756d;
+  text-decoration: underline;
+  text-underline-offset: 7px;
+}
+details {
+  margin-left: auto;
+  position: relative;
+  cursor: pointer;
+}
+details section {
+  position: absolute;
+  right: 0;
+  width: 220px;
+  padding: 14px;
+  z-index: 2;
+  border-radius: 12px;
+}
+.bar {
+  justify-content: space-between;
+}
+main > .bar {
+  margin: 22px 0;
+}
+h1,
+h2 {
+  margin: 0;
+  letter-spacing: -0.8px;
+}
+small,
+.muted,
+footer {
+  display: block;
+  color: #65778a;
+}
+small {
+  font-weight: 600;
+}
+.card,
+.stats section {
+  padding: 24px;
+  border-radius: 18px;
+  box-shadow: 0 4px 18px #20395705;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.stats section:first-child {
+  background: #103c49;
+  color: white;
+}
+.stats b {
+  display: block;
+  font-size: 28px;
+  margin-top: 8px;
+}
+button,
+input,
+select {
+  font: inherit;
+  border-radius: 9px;
+  border: 1px solid #d9e2eb;
+  padding: 10px 14px;
+  color: inherit;
+  background: white;
+  max-width: 100%;
+}
+button,
+select {
+  cursor: pointer;
+}
+button {
+  font-weight: 600;
+  font-size: 14px;
+}
+button:hover {
+  background: #eef5f8;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.primary,
+.auth button {
+  background: #08756d;
+  color: white;
+  border: none;
+  padding: 13px 19px;
+}
+.primary:hover,
+.auth button:hover {
+  background: #095952;
+}
+.line {
+  padding: 16px 0;
+  border-bottom: 1px solid #edf0f4;
+}
+.grow {
+  flex: 1;
+  min-width: 130px;
+}
+.line span {
+  background: #fff3db;
+  color: #895408;
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.line .draft {
+  background: #e4edff;
+  color: #285799;
+}
+.line .cancelled {
+  background: #eef0f4;
+  color: #556073;
+}
+.line .rejected {
+  background: #ffe7e9;
+  color: #9b2539;
+}
+.line .done,
+[role='status'] {
+  color: #006854;
+  background: #dcf7ec;
+}
+.error,
+.danger {
+  color: #b33445;
+}
+footer {
+  text-align: right;
+  margin-top: 18px;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: #0a223681;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  z-index: 3;
+}
+.dialog {
+  width: min(520px, 100%);
+  max-height: 92dvh;
+  overflow: auto;
+}
+fieldset {
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+label {
+  display: block;
+  margin: 16px 0;
+}
+label input:not([type='checkbox'], [type='radio']) {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.auth {
+  max-width: 420px;
+  margin: 12vh auto;
+  padding: 36px;
+}
+.auth:before {
+  content: '◩ InkFlow';
+  display: block;
+  margin-bottom: 24px;
+}
+.auth button,
+.dialog .primary {
+  width: 100%;
+  margin-top: 16px;
+}
+.pad {
+  width: 100%;
+  aspect-ratio: 3;
+  touch-action: none;
+  background: #f7faff;
+  border: 1px dashed #94aac6;
+}
+.ink {
+  width: 108px;
+  height: 36px;
+}
+@media (max-width: 680px) {
+  nav,
+  main,
+  .card {
+    padding: 14px;
+  }
+  nav {
+    gap: 12px;
+    font-size: 14px;
+  }
+  nav strong {
+    width: 100%;
+  }
+  .stats {
+    gap: 6px;
+    grid-template-columns: 1fr 1fr;
+  }
+  .stats section {
+    padding: 12px;
+  }
+
+  .stats b {
+    font-size: 20px;
+  }
+  .grow {
+    flex-basis: 100%;
+  }
+  .auth {
+    margin: 10vh 14px;
+  }
+  button {
+    padding: 8px;
+  }
+  .bar input {
+    width: 55%;
+  }
+  details section {
+    right: 0;
+  }
+}
