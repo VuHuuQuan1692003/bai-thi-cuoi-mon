@@ -1,0 +1,6 @@
+CREATE TABLE signature_defaults (
+  user_id BIGINT UNSIGNED PRIMARY KEY,
+  signature_id BIGINT UNSIGNED NOT NULL,
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY(signature_id) REFERENCES signatures(id) ON DELETE CASCADE
+) ENGINE=InnoDB;

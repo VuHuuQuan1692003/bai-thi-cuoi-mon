@@ -1,7 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
-export default function PdfBoard({ file, page, setPage, marks, parties, active, place, move, remove }) {
+export default function PdfBoard({
+  file,
+  page,
+  setPage,
+  marks,
+  parties,
+  active,
+  place,
+  move,
+  remove,
+  zoom,
+  focus,
+}) {
   const canvas = useRef(null),
     drag = useRef(null);
   const [pdf, load] = useState(null),
@@ -50,6 +62,10 @@ export default function PdfBoard({ file, page, setPage, marks, parties, active, 
       task?.cancel();
     };
   }, [pdf, page]);
+  const marker = useRef(null);
+  useEffect(() => {
+    if (ratio && focus) marker.current?.scrollIntoView({ block: 'center', inline: 'center' });
+  }, [focus, ratio]);
   const width = Math.min(0.24, 0.72 / ratio),
     height = (width * ratio) / 3;
   function position(e, dx = width / 2, dy = height / 2) {
@@ -71,19 +87,46 @@ export default function PdfBoard({ file, page, setPage, marks, parties, active, 
         </button>
       </div>
       {error ? <p className="error">{error}</p> : !ratio && <p>Đang mở PDF…</p>}
-      <div className="paper" style={{ display: ratio ? 'block' : 'none' }}>
+      <div
+        className="paper"
+        style={{
+          display: ratio ? 'block' : 'none',
+          width: zoom ? zoom + '%' : undefined,
+          margin: zoom ? 'auto' : undefined,
+        }}
+      >
         <canvas
           ref={canvas}
-          onClick={(e) => place({ ...position(e), party: active })}
+          onClick={place && ((e) => place({ ...position(e), party: active }))}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
             const key = e.dataTransfer.getData('application/inkflow');
-            if (parties.some((p) => p.key === key)) place({ ...position(e), party: key });
+            if (place && parties.some((p) => p.key === key)) place({ ...position(e), party: key });
           }}
         />
         {!!ratio &&
-          marks.map((m) => {
+          marks.map((m, i) => {
+            const bounds = {
+              left: m.x * 100 + '%',
+              top: m.y * 100 + '%',
+              width: width * 100 + '%',
+              height: height * 100 + '%',
+            };
+            if (!place)
+              return (
+                <button
+                  type="button"
+                  key={i}
+                  className="pending-signature"
+                  style={bounds}
+                  ref={focus?.mark === m ? marker : null}
+                  title="Đến ô vẽ chữ ký"
+                  onClick={() => document.getElementById('signature-pad')?.focus()}
+                >
+                  ✎ Ký tại đây
+                </button>
+              );
             const index = parties.findIndex((p) => p.key === m.party);
             const party = parties[index];
             return (
@@ -92,10 +135,7 @@ export default function PdfBoard({ file, page, setPage, marks, parties, active, 
                 className="stamp"
                 style={{
                   '--tone': tone(index),
-                  left: m.x * 100 + '%',
-                  top: m.y * 100 + '%',
-                  width: width * 100 + '%',
-                  height: height * 100 + '%',
+                  ...bounds,
                 }}
                 title={party.name + ' · ' + party.signer}
                 onPointerDown={(e) => {

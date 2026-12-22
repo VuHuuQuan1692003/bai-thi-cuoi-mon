@@ -8,6 +8,7 @@ export default function Layout() {
         <nav>
           <strong>◩ InkFlow</strong>
           <NavLink to="/">Hợp đồng</NavLink>
+          <NavLink to="/customers">Khách hàng</NavLink>
           <NavLink to="/signatures">Chữ ký</NavLink>
           <NavLink to="/tags">Nhãn</NavLink>
           {user.role === 'admin' && <NavLink to="/admin">Quản trị</NavLink>}

@@ -1,3 +1,4 @@
+import { assignParties } from '../invitations.js';
 import { repository, missing, transaction } from '../shared.js';
 import { query } from '../../config/db.js';
 import { AppError } from '../../utils/AppError.js';
@@ -23,9 +24,8 @@ export default {
     if (!row) throw missing();
     const [layout] = await query('SELECT parties FROM contracts WHERE id=? AND user_id=?', [id, uid]);
     row.parties = layout.parties;
-    row.files = await query('SELECT id,name,placements FROM documents WHERE contract_id=? ORDER BY id', [
-      id,
-    ]);
+    row.shared = !!(await query('SELECT 1 FROM signing_parties WHERE contract_id=? LIMIT 1', [id])).length;
+    row.files = await query('SELECT id,name,placements FROM documents WHERE contract_id=? ORDER BY id', [id]);
     row.tags = (await query('SELECT tag_id FROM contract_tags WHERE contract_id=?', [id])).map(
       (t) => t.tag_id,
     );
@@ -58,15 +58,10 @@ COUNT(DISTINCT IF(c.deleted_at IS NULL AND c.status='cancelled',c.id,NULL)) canc
   ) {
     return transaction(async (db) => {
       if (id) {
-        await lock(db, uid, id, status === 'draft' ? ['draft'] : ['draft', 'processing']);
+        await lock(db, uid, id, ['draft']);
         if (originalIds) {
-          const [current] = await db.query('SELECT id FROM documents WHERE contract_id=? ORDER BY id', [
-            id,
-          ]);
-          if (
-            current.length !== originalIds.length ||
-            current.some((doc, i) => doc.id !== originalIds[i])
-          )
+          const [current] = await db.query('SELECT id FROM documents WHERE contract_id=? ORDER BY id', [id]);
+          if (current.length !== originalIds.length || current.some((doc, i) => doc.id !== originalIds[i]))
             throw new AppError(409, 'STALE', 'Hợp đồng đã thay đổi. Hãy tải lại trang trước khi sửa.');
           await db.query(
             'UPDATE contracts SET status=?,name=?, code=?, contract_type=?, parties=? WHERE id=?',
@@ -93,10 +88,12 @@ COUNT(DISTINCT IF(c.deleted_at IS NULL AND c.status='cancelled',c.id,NULL)) canc
       }
       if (files?.length) {
         for (const file of files)
-          await db.query(
-            'INSERT INTO documents(contract_id,name,original_pdf,placements) VALUES(?,?,?,?)',
-            [id, file.name, file.buffer, file.placements ? JSON.stringify(file.placements) : null],
-          );
+          await db.query('INSERT INTO documents(contract_id,name,original_pdf,placements) VALUES(?,?,?,?)', [
+            id,
+            file.name,
+            file.buffer,
+            file.placements ? JSON.stringify(file.placements) : null,
+          ]);
       }
       for (const tag of tags) {
         const [r] = await db.query(
@@ -105,7 +102,8 @@ COUNT(DISTINCT IF(c.deleted_at IS NULL AND c.status='cancelled',c.id,NULL)) canc
         );
         if (!r.affectedRows) throw missing();
       }
-      return { id };
+      const shared = status === 'processing' && (await assignParties(db, uid, id, parties));
+      return { id, shared };
     });
   },
   remove(uid, id) {
@@ -128,19 +126,22 @@ COUNT(DISTINCT IF(c.deleted_at IS NULL AND c.status='cancelled',c.id,NULL)) canc
   sign(uid, id, signatures, draw) {
     return transaction(async (db) => {
       await lock(db, uid, id, ['processing']);
+      const [assigned] = await db.query('SELECT 1 FROM signing_parties WHERE contract_id=? LIMIT 1', [id]);
+      if (assigned.length) throw new AppError(409, 'SHARED', 'Mỗi bên phải tự ký hợp đồng này.');
       const [[layout]] = await db.query('SELECT parties FROM contracts WHERE id=?', [id]);
       if (signatures.length !== (layout.parties?.length ?? 1))
         throw new AppError(400, 'SIGNATURES', 'Chọn chữ ký cho từng bên');
-      const [samples] = await db.query(
-        'SELECT id,strokes FROM signatures WHERE user_id=? AND id IN (?)',
-        [uid, signatures],
+      const ids = signatures.filter((s) => typeof s === 'number');
+      const [samples] = ids.length
+        ? await db.query('SELECT id,strokes FROM signatures WHERE user_id=? AND id IN (?)', [uid, ids])
+        : [[]];
+      const strokes = signatures.map((s) =>
+        typeof s === 'number' ? samples.find((item) => item.id === s)?.strokes : s.strokes,
       );
-      const strokes = signatures.map((key) => samples.find((s) => s.id === key)?.strokes);
       if (strokes.some((s) => !s)) throw missing();
-      const [docs] = await db.query(
-        'SELECT id,original_pdf,placements FROM documents WHERE contract_id=?',
-        [id],
-      );
+      const [docs] = await db.query('SELECT id,original_pdf,placements FROM documents WHERE contract_id=?', [
+        id,
+      ]);
       for (const doc of docs) {
         const bytes = await draw(doc.original_pdf, strokes, doc.placements);
         await db.query('UPDATE documents SET signed_pdf=? WHERE id=?', [bytes, doc.id]);

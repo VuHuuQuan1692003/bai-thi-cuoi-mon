@@ -1,3 +1,5 @@
+import { dispatch } from '../invitations.js';
+import { query } from '../../config/db.js';
 import { PDFDocument, rgb } from 'pdf-lib';
 import { AppError } from '../../utils/AppError.js';
 import { service } from '../shared.js';
@@ -13,8 +15,7 @@ async function parse(bytes) {
     throw new AppError(400, 'PDF', 'PDF lỗi, trống hoặc có mật khẩu');
   }
 }
-const invalid = () =>
-  new AppError(400, 'LAYOUT', 'Kiểm tra trang, vị trí chân ký và các bên ký trên PDF');
+const invalid = () => new AppError(400, 'LAYOUT', 'Kiểm tra trang, vị trí chân ký và các bên ký trên PDF');
 function geometry(page, field) {
   if (!page) throw invalid();
   const crop = page.getCropBox(),
@@ -29,8 +30,7 @@ function geometry(page, field) {
   const scale = Math.min((width * 0.24) / 360, (height * 0.24) / 120);
   const x = field ? field.x * width : width - 390 * scale;
   const y = field ? field.y * height : height - 150 * scale;
-  if (x < 0 || y < 0 || x + 360 * scale > width + 0.001 || y + 120 * scale > height + 0.001)
-    throw invalid();
+  if (x < 0 || y < 0 || x + 360 * scale > width + 0.001 || y + 120 * scale > height + 0.001) throw invalid();
   function point([a, b]) {
     const u = x + a * scale,
       v = y + b * scale;
@@ -63,6 +63,16 @@ export default {
   async save(uid, data, id, files) {
     if (!id || data.originalIds) {
       const draft = data.status === 'draft';
+      for (const party of data.parties ?? []) {
+        if (!party.source) continue;
+        const { type, id: partnerId } = party.source;
+        const [partner] =
+          type === 'customer'
+            ? await query('SELECT name,signer FROM customers WHERE id=? AND user_id=?', [partnerId, uid])
+            : await query('SELECT name,name AS signer FROM users WHERE id=?', [partnerId]);
+        if (!partner || partner.name !== party.name || partner.signer !== party.signer)
+          throw new AppError(409, 'PARTNER', 'Thông tin bên ký đã thay đổi. Hãy chọn lại đối tác.');
+      }
       files ??= [];
       if (!draft && !files.length) throw new AppError(400, 'FILES', 'Hãy chọn 1–5 PDF');
       if (
@@ -84,7 +94,15 @@ export default {
         }
       }
     }
-    return base.save(uid, data, id, files, price);
+    const result = await base.save(uid, data, id, files, price);
+    if (result.shared) {
+      try {
+        result.delivery = await dispatch(uid, result.id);
+      } catch {
+        result.delivery = { failed: true };
+      }
+    }
+    return result;
   },
   sign: (uid, id, signature) => repo.sign(uid, id, signature, draw),
 };

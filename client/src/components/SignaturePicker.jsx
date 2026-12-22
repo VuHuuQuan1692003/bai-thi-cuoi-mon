@@ -1,0 +1,84 @@
+import { useEffect, useState } from 'react';
+import signatures from '../api/signatures';
+import Ink from './Ink';
+
+export function useSignatures(enabled) {
+  const [options, setOptions] = useState({ samples: [], loading: true });
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    signatures
+      .choices()
+      .then((samples) => {
+        if (live) setOptions({ samples });
+      })
+      .catch(() => {
+        if (live) setOptions({ samples: [], error: true });
+      });
+    return () => {
+      live = false;
+    };
+  }, [enabled]);
+  return options;
+}
+
+export function selectedSignature(options, choice) {
+  if (choice?.draw || !options.samples.length)
+    return choice?.lines?.length ? { strokes: choice.lines } : null;
+  return options.samples.find((s) => s.id === choice?.id) || options.samples[0];
+}
+
+export default function SignaturePicker({ options, choice = {}, onChange }) {
+  const { samples, loading, error } = options;
+  const drawing = !samples.length || choice.draw;
+  const selected = selectedSignature(options, choice);
+  if (loading) return <p>Đang tải chữ ký…</p>;
+  return (
+    <div className="signature-picker">
+      <div className="signature-modes">
+        <button
+          type="button"
+          disabled={!samples.length}
+          aria-pressed={!drawing}
+          onClick={() => onChange({ ...choice, draw: false, id: samples[0].id })}
+        >
+          Chữ ký mặc định
+        </button>
+        <button type="button" aria-pressed={!!drawing} onClick={() => onChange({ ...choice, draw: true })}>
+          Vẽ chữ ký
+        </button>
+      </div>
+      {error ? (
+        <small>Không tải được mẫu. Bạn vẫn có thể vẽ chữ ký.</small>
+      ) : (
+        !samples.length && <small>Chưa có mẫu. Bạn có thể tạo mẫu mặc định trong mục Chữ ký.</small>
+      )}
+      {drawing ? (
+        <>
+          <Ink
+            lines={choice.lines || []}
+            change={(update) => onChange((old) => ({ ...old, draw: true, lines: update(old?.lines || []) }))}
+          />
+          <button type="button" onClick={() => onChange({ ...choice, lines: [] })}>
+            Vẽ lại
+          </button>
+        </>
+      ) : (
+        <>
+          <label>
+            Mẫu chữ ký
+            <select value={selected.id} onChange={(e) => onChange({ ...choice, id: Number(e.target.value) })}>
+              {samples.map((s, i) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                  {i === 0 ? ' · Mặc định' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Ink lines={selected.strokes} />
+        </>
+      )}
+    </div>
+  );
+}

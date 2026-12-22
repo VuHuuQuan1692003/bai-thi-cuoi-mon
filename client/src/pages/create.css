@@ -50,6 +50,7 @@
   border: 0;
   padding: 5px 0;
 }
+.branch select,
 .branch input {
   margin: 5px 0;
   width: 100%;

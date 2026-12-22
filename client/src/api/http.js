@@ -16,7 +16,7 @@ http.interceptors.response.use(
     const onAuthPage = ['/login', '/register'].includes(window.location.pathname);
     if (err.response?.status === 401 && !onAuthPage) {
       localStorage.removeItem(TOKEN_KEY);
-      window.location.assign('/login');
+      window.location.replace('/login');
     }
     return Promise.reject(err);
   },

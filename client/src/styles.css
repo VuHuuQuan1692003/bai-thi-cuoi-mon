@@ -283,3 +283,83 @@ label input:not([type='checkbox'], [type='radio']) {
     right: 0;
   }
 }
+
+.dialog.completed-dialog { width:min(960px,100%); min-width:0; }
+.pdf-preview { margin:18px 0; border:1px solid #dbe2e8; border-radius:10px; overflow:hidden; }
+.pdf-preview .bar { padding:12px; margin:0; }
+.pdf-preview select { width:100%; }
+.pdf-preview .pager { gap:8px; padding:6px; }
+.preview-scroll { overflow:auto; max-height:65dvh; background:#e5ebf1; }
+.preview-scroll .pager { position:sticky; top:0; left:0; z-index:1; width:100%; }
+.preview-scroll .paper { background:white; }
+.preview-scroll .paper canvas { cursor:default; }
+
+.contract-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 18px;
+  border-bottom: 1px solid #dfe6ee;
+}
+.contract-tabs a {
+  padding: 10px 14px;
+  color: #596b7b;
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+.contract-tabs a.active {
+  color: #08756d;
+  border-color: currentColor;
+}
+
+.signature-jumps {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  padding:10px 14px;
+  color:#075c52;
+  background:#edfaf6;
+}
+.paper .pending-signature {
+  position:absolute;
+  display:grid;
+  place-items:center;
+  border:2px dashed #00776b;
+  background:#dcfff2e6;
+  color:#00554d;
+  font-weight:700;
+  font-size:clamp(10px,1.2vw,17px);
+  padding:0;
+  overflow:hidden;
+  line-height:1.1;
+}
+.paper .pending-signature:hover, .paper .pending-signature:focus-visible {
+  background:#00776b;
+  color:white;
+}
+#signature-pad:focus { outline:2px solid #00776b; outline-offset:6px; }
+
+.signature-modes {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  padding:4px;
+  gap:4px;
+  background:#eef2f6;
+  border-radius:10px;
+  margin:14px 0;
+}
+.signature-modes button { background:transparent; border:0; padding:9px 5px; }
+.signature-modes button[aria-pressed="true"] { background:#08756d; color:white; }
+.signature-picker select { width:100%; display:block; margin-top:6px; }
+.signature-picker .ink, .signature-picker .pad {
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:3;
+  border:1px dashed #94aac6;
+  background:#f7faff;
+  margin:12px 0;
+}
+.signature-picker { margin-bottom:14px; }
+.default-badge { color:#08756d; background:#e4f6f2; padding:5px 10px; border-radius:12px; }

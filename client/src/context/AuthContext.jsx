@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { authApi } from '../api/auth.js';
 import { TOKEN_KEY } from '../api/http.js';
@@ -5,6 +6,7 @@ import { TOKEN_KEY } from '../api/http.js';
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(() => Boolean(localStorage.getItem(TOKEN_KEY)));
 
@@ -30,7 +32,8 @@ export function AuthProvider({ children }) {
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
     setUser(null);
-  }, []);
+    navigate('/login', { replace: true });
+  }, [navigate]);
 
   return (
     <AuthContext.Provider value={{ user, loading, login, register, logout }}>

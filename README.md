@@ -1,6 +1,6 @@
 # InkFlow · Hợp đồng điện tử
 
-**Tính năng chính** là tạo hợp đồng nhiều PDF, ghi nhận phí theo số tệp và tự ký bằng mẫu vẽ tay. Đây là bản học tập. Chỉ dùng dữ liệu giả. Chưa có thanh toán thật, chứng thư số hoặc quy trình ký nhiều bên.
+**Tính năng chính** là tạo hợp đồng nhiều PDF, ghi nhận phí theo số tệp và tự ký bằng mẫu vẽ tay. Đây là bản học tập. Chỉ dùng dữ liệu giả. Chưa có thanh toán thật, chứng thư số hoặc xác thực danh tính thực tế.
 
 ## Chạy cục bộ
 
@@ -32,15 +32,29 @@ Mở http://localhost:5173. Tài khoản user@inkflow.test và admin@inkflow.tes
 
 1. Đăng nhập user, mở Chữ ký, tạo mẫu bằng chuột hoặc cảm ứng. Tạo nhãn Dự án.
 2. Vào Tạo hợp đồng (/contracts/new), nhập mã, tên, loại và các bên ký. Chọn docs/demo.pdf và một PDF khác. PDF.js (pdfjs-dist) hiển thị từng trang ngay trên trình duyệt. Kéo người ký lên trang hoặc chọn người rồi nhấn lên PDF. Mỗi bên và mỗi file cần ít nhất một chân ký. Kiểm tra phí 5.000 đ/PDF rồi xác nhận. Xóa mềm không hoàn phí.
-3. Chọn Xem và ký, chọn mẫu riêng cho từng bên rồi xác nhận ký mô phỏng và tải bản đã ký. Chỉ chủ hợp đồng thực hiện thao tác này. Hợp đồng cũ chưa có chân ký vẫn dùng góc dưới bên phải trang cuối.
+3. Chọn Xem và ký, chọn mẫu riêng cho từng bên rồi xác nhận ký mô phỏng và tải bản đã ký. Với hợp đồng mời đối tác, từng người tự ký qua liên kết trong thư. Hợp đồng cũ chưa có chân ký vẫn dùng góc dưới bên phải trang cuối.
 4. Mở tên tài khoản để xem email, vai trò và đăng xuất. Admin có thêm thống kê tổng hợp và chỉ mở được PDF của mình.
 5. Thử PDF hỏng, ký lại qua API (409), đọc hợp đồng khác chủ (404) và xem thống kê hệ thống bằng user (403).
 
+## Chọn chữ ký
+
+Mẫu đầu tiên trong mục **Chữ ký** là mẫu mặc định. Chọn **Đặt làm mặc định** để đổi mẫu. Khi ký, bạn có thể dùng mẫu mặc định, chọn mẫu khác hoặc chọn **Vẽ chữ ký**. Chữ ký vẽ trực tiếp chỉ áp dụng cho lần ký này. Nếu chưa lưu mẫu nào, ô vẽ sẽ mở sẵn.
+
+## Khách hàng và bên ký
+
+Mở **Khách hàng** để thêm, tìm, sửa hoặc xóa khách hàng của tài khoản hiện tại. Mỗi khách hàng có tên, người đại diện ký và thông tin liên hệ tùy chọn. Khi tạo hoặc sửa bản nháp, chọn đối tác từ **Khách hàng** hoặc **Người dùng**. Nút **Thêm khách hàng** ngay tại từng bên sẽ chọn khách hàng vừa tạo. Nếu thông tin bên ký đã thay đổi, hãy chọn lại khi mở bản nháp. Khi chọn **Thực hiện luồng ký**, mỗi tài khoản đối tác nhận một email. Bản nháp và thao tác thêm khách hàng riêng chưa gửi thư. Bên nhập thủ công do chủ hợp đồng ký.
+
+### Gửi thư mời ký
+
+Chạy npm run migrate và cấu hình server/.env theo server/.env.example. Đặt CLIENT_ORIGIN là địa chỉ HTTPS công khai của giao diện, phục vụ cả /api qua reverse proxy và chuyển các đường dẫn /sign/* về index.html. Khai báo SMTP_HOST, SMTP_PORT (587 STARTTLS hoặc 465 TLS), SMTP_USER, SMTP_PASSWORD và SMTP_FROM rồi khởi động lại server. Không đưa mật khẩu vào Git. Nếu thư lỗi, hợp đồng vẫn ở Đang xử lý. Chọn **Xem và ký → Gửi lại lời mời** để gửi liên kết mới cho các bên chưa ký.
+
+Email là tên đăng nhập. Tài khoản mới cần mật khẩu tạm và liên kết trong thư để đặt mật khẩu riêng. Tài khoản cũ giữ mật khẩu. Liên kết có hiệu lực 72 giờ, gửi lại thành công sẽ thay liên kết trước. Sau khi đăng nhập, chọn **Hợp đồng được mời ký** để xem các hợp đồng đang xử lý hoặc đã hoàn thành mà mình là bên được mời. Tài khoản đã kích hoạt có thể mở hợp đồng trực tiếp tại đây mà không cần liên kết email. Hợp đồng hoàn thành khi tất cả bên đã ký. Chữ ký vẽ chỉ phục vụ mô phỏng.
+
 ## Trạng thái hợp đồng
 
-- **Nháp** cho phép lưu thiếu thông tin, PDF hoặc chân ký mà chưa tính phí. Chọn Sửa để tiếp tục rồi Chuyển sang xử lý.
+- **Nháp** cho phép lưu thiếu thông tin, PDF hoặc chân ký mà chưa tính phí. Chọn Sửa để tiếp tục rồi Thực hiện luồng ký.
 - **Đang xử lý** áp dụng khi tạo đầy đủ hoặc chuyển từ nháp. Phí mô phỏng tính theo số PDF.
-- **Đã từ chối** sau khi chọn Từ chối ký trong Xem và ký. Bản demo dùng tài khoản chủ hợp đồng để mô phỏng người ký.
+- **Đã từ chối** sau khi chọn Từ chối ký trong Xem và ký. Các hợp đồng không mời đối tác vẫn dùng luồng tự ký.
 - **Hoàn thành** khi ký thành công toàn bộ PDF.
 - **Đã hủy** khi chủ hợp đồng xác nhận Hủy trong danh sách.
 
@@ -48,7 +62,7 @@ Ba trạng thái cuối khóa chỉnh sửa và ký lại, giữ phí đã ghi n
 
 ## Sửa hợp đồng
 
-Chọn Sửa trên hợp đồng Nháp hoặc Đang xử lý để mở /contracts/:id/edit. Trang tự tải bản gốc, nhãn, các bên và chân ký. Có thể thay đổi nội dung biểu mẫu, thêm hoặc bỏ PDF rồi lưu. Phí mô phỏng được tính lại theo số tệp sau sửa với đơn giá ban đầu. Hợp đồng cũ thiếu thông tin cần bổ sung các trường bắt buộc và chân ký trước khi lưu.
+Chỉ hợp đồng **Nháp** có nút **Sửa**. Chọn **Lưu nháp** để tiếp tục chỉnh sửa sau. Chọn **Thực hiện luồng ký** để lưu hợp đồng, tính phí và chuyển sang **Đang xử lý**. Từ thời điểm này, hợp đồng không thể chỉnh sửa.
 
 ## Kiểm thử và công nghệ
 

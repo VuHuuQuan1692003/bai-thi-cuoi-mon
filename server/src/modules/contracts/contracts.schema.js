@@ -1,3 +1,4 @@
+import { body as signatureBody } from '../signatures/signatures.schema.js';
 import { z } from 'zod';
 import { id, filters } from '../shared.js';
 export const listSchema = filters.extend({
@@ -35,7 +36,13 @@ function form(draft) {
     contractType: field.max(80),
     parties: json(
       z
-        .array(z.object({ name: field, signer: field }))
+        .array(
+          z.object({
+            name: field,
+            signer: field,
+            source: z.object({ type: z.enum(['customer', 'user']), id }).optional(),
+          }),
+        )
         .min(1)
         .max(12),
     ),
@@ -69,7 +76,12 @@ export const update = byStatus((draft) =>
     .extend({ originalIds: json(z.array(id).max(5)) }),
 );
 export const sign = z.union([
-  z.object({ signatures: z.array(id).min(1).max(12) }),
+  z.object({
+    signatures: z
+      .array(z.union([signatureBody.pick({ strokes: true }), id]))
+      .min(1)
+      .max(12),
+  }),
   z.object({ signature: id }).transform(({ signature }) => ({ signatures: [signature] })),
 ]);
 export const file = z.object({ id, doc: id, version: z.enum(['original', 'signed']) });

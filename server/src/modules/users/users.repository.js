@@ -1,6 +1,6 @@
 import { query, execute } from '../../config/db.js';
 
-const COLUMNS = 'id, email, password_hash, name, role, created_at';
+const COLUMNS = 'id, email, password_hash, pending_activation, name, role, created_at';
 
 export const usersRepository = {
   async findByEmail(email) {

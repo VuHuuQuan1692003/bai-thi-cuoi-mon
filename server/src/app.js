@@ -1,3 +1,7 @@
+import signing from './modules/signing.js';
+import customers, { directory } from './modules/customers.js';
+import { requireAuth } from './middlewares/auth.js';
+import { asyncHandler } from './utils/asyncHandler.js';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -25,8 +29,17 @@ export function createApp() {
   });
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/signing', signing);
   app.use('/api/contracts', contracts);
   app.use('/api/signatures', signatures);
+  app.use('/api/customers', customers);
+  app.get(
+    '/api/partners',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      res.json(await directory(req.user.id));
+    }),
+  );
   app.use('/api/tags', tags);
 
   app.use(notFound);

@@ -1,11 +1,13 @@
+import customers from '../api/customers';
 import { useEffect, useState } from 'react';
 import contracts from '../api/contracts';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import signatures from '../api/signatures';
 import tags from '../api/tags';
-import { errorMessage } from '../api/http';
+import http, { errorMessage } from '../api/http';
 import Editor, { money } from '../components/Editor';
 import Ink from '../components/Ink';
+const inbox = { list: async (params) => (await http.get('/signing', { params })).data };
 const labels = {
   draft: 'Nháp',
   processing: 'Đang xử lý',
@@ -16,21 +18,47 @@ const labels = {
 export default function Dashboard({ kind }) {
   const navigate = useNavigate(),
     location = useLocation();
-  const api = { contracts, signatures, tags }[kind],
-    title = { contracts: 'Hợp đồng', signatures: 'Chữ ký', tags: 'Nhãn', admin: 'Toàn hệ thống' }[kind];
+  const received = kind === 'invited';
+  const api = { invited: inbox, contracts, signatures, tags, customers }[kind],
+    title = {
+      customers: 'Khách hàng',
+      contracts: 'Hợp đồng',
+      invited: 'Hợp đồng',
+      signatures: 'Chữ ký',
+      tags: 'Nhãn',
+      admin: 'Toàn hệ thống',
+    }[kind];
   const [params, set] = useState({ page: 1, q: '', sort: 'new' }),
     [data, load] = useState(null),
     [row, edit] = useState(null),
     [busy, wait] = useState(false),
     [error, fail] = useState(''),
     [notice, tell] = useState(location.state?.notice || '');
+  const [invited, setInvited] = useState(null);
+  useEffect(() => {
+    const { id, invite } = location.state || {};
+    if (!id || !invite) return;
+    let live = true;
+    http
+      .get('/signing/' + id, { headers: { 'X-Invite': invite } })
+      .then(({ data }) => {
+        if (live && data.parties.some((p) => p.mine))
+          setInvited({ name: data.name, path: '/sign/' + id + '#' + invite });
+      })
+      .catch(() => {
+        if (live) setInvited(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [location.state]);
   const admin = !api,
-    doc = api === contracts;
+    doc = api === contracts || received;
   useEffect(() => {
     let live = true;
     load(null);
     fail('');
-    Promise.all([api?.list(params), (doc || admin) && contracts.stats(admin)])
+    Promise.all([api?.list(params), (api === contracts || admin) && contracts.stats(admin)])
       .then(([list, stats]) => {
         if (live) load({ ...list, stats });
       })
@@ -39,7 +67,7 @@ export default function Dashboard({ kind }) {
       live = false;
     };
   }, [params]);
-  async function run(task, msg) {
+  async function run(task, msg, nextRow = null) {
     if (busy) return;
     wait(true);
     fail('');
@@ -48,7 +76,7 @@ export default function Dashboard({ kind }) {
       await task();
       if (msg) {
         tell(msg);
-        edit(null);
+        edit(nextRow);
         set({ ...params, page: 1 });
       }
     } catch (e) {
@@ -75,10 +103,26 @@ export default function Dashboard({ kind }) {
               edit({});
             }}
           >
-            ＋ Tạo {title.toLowerCase()}
+            ＋ {kind === 'customers' ? 'Thêm' : 'Tạo'} {title.toLowerCase()}
           </button>
         )}
       </div>
+      {doc && (
+        <div className="contract-tabs">
+          <NavLink end to="/">
+            Hợp đồng của tôi
+          </NavLink>
+          <NavLink to="/invited">Hợp đồng được mời ký</NavLink>
+        </div>
+      )}
+      {invited && (
+        <div className="card bar">
+          <strong>Lời mời ký · {invited.name}</strong>
+          <button className="primary" onClick={() => navigate(invited.path)}>
+            Mở hợp đồng
+          </button>
+        </div>
+      )}
       {stats && (
         <div className="stats">
           {[
@@ -115,17 +159,16 @@ export default function Dashboard({ kind }) {
                 onChange={(e) => set({ ...params, page: 1, status: e.target.value || undefined })}
               >
                 <option value="">Tất cả trạng thái</option>
-                {Object.entries(labels).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
+                {Object.entries(labels)
+                  .filter(([key]) => !received || ['processing', 'completed'].includes(key))
+                  .map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
               </select>
             )}
-            <select
-              value={params.sort}
-              onChange={(e) => set({ ...params, page: 1, sort: e.target.value })}
-            >
+            <select value={params.sort} onChange={(e) => set({ ...params, page: 1, sort: e.target.value })}>
               <option value="new">Mới nhất</option>
               <option value="old">Cũ nhất</option>
               <option value="name">Tên A–Z</option>
@@ -136,6 +179,9 @@ export default function Dashboard({ kind }) {
             <div className="line" key={r.id}>
               <div className="grow">
                 <strong>{r.name || 'Bản nháp chưa đặt tên'}</strong>
+                {kind === 'customers' && (
+                  <small>{[r.signer, r.email, r.phone].filter(Boolean).join(' · ')}</small>
+                )}
                 {r.code && (
                   <small>
                     {r.code} · {r.contract_type}
@@ -143,20 +189,53 @@ export default function Dashboard({ kind }) {
                 )}
                 <small>{new Date(r.created_at).toLocaleDateString('vi-VN')}</small>
               </div>
-              {r.strokes && <Ink lines={r.strokes} />}
-              {doc && (
+              {r.strokes && (
                 <>
-                  <span className={r.status === 'completed' ? 'done' : r.status}>
-                    {labels[r.status]}
-                  </span>
+                  <Ink lines={r.strokes} />
+                  {r.id === data.defaultId ? (
+                    <strong className="default-badge">Mặc định</strong>
+                  ) : (
+                    <button
+                      disabled={busy}
+                      onClick={() => run(() => signatures.setDefault(r.id), 'Đã đặt chữ ký mặc định')}
+                    >
+                      Đặt làm mặc định
+                    </button>
+                  )}
+                </>
+              )}
+              {received && (
+                <>
+                  <span className={r.status === 'completed' ? 'done' : r.status}>{labels[r.status]}</span>
+                  <strong>{r.needs_signature ? 'Chờ bạn ký' : 'Bạn đã ký'}</strong>
+                  <button
+                    className={r.needs_signature ? 'primary' : ''}
+                    onClick={() => navigate('/sign/' + r.id)}
+                  >
+                    {r.needs_signature ? 'Xem và ký' : 'Xem hợp đồng'}
+                  </button>
+                </>
+              )}
+              {doc && !received && (
+                <>
+                  <span className={r.status === 'completed' ? 'done' : r.status}>{labels[r.status]}</span>
                   {r.status !== 'draft' && (
                     <button
                       disabled={busy}
                       onClick={() =>
-                        run(async () => edit({ ...(await api.get(r.id)), view: true, tags: [] }))
+                        run(async () => {
+                          const detail = await api.get(r.id);
+                          if (detail.shared && detail.status === 'processing')
+                            return navigate('/sign/' + r.id);
+                          edit({ ...detail, view: true, tags: [] });
+                        })
                       }
                     >
-                      {r.status === 'processing' ? 'Xem và ký' : 'Tải PDF'}
+                      {r.status === 'processing'
+                        ? 'Xem và ký'
+                        : r.status === 'completed'
+                          ? 'Xem hợp đồng'
+                          : 'Tải PDF'}
                     </button>
                   )}
                   {r.status === 'processing' && (
@@ -173,18 +252,20 @@ export default function Dashboard({ kind }) {
                   )}
                 </>
               )}
-              {(!doc || ['draft', 'processing'].includes(r.status)) && (
+              {!received && (!doc || ['draft', 'processing'].includes(r.status)) && (
                 <>
-                  <button
-                    disabled={busy}
-                    onClick={() =>
-                      doc
-                        ? navigate('/contracts/' + r.id + '/edit')
-                        : run(async () => edit(await api.get(r.id)))
-                    }
-                  >
-                    Sửa
-                  </button>
+                  {(!doc || r.status === 'draft') && (
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        doc
+                          ? navigate('/contracts/' + r.id + '/edit')
+                          : run(async () => edit(await api.get(r.id)))
+                      }
+                    >
+                      Sửa
+                    </button>
+                  )}
                   <button
                     className="danger"
                     disabled={busy}

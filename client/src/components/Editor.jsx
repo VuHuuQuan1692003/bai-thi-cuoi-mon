@@ -1,47 +1,41 @@
+import ContractPreview from './ContractPreview';
 import { useState, useEffect } from 'react';
 import tags from '../api/tags';
-import signatures from '../api/signatures';
+import SignaturePicker, { useSignatures, selectedSignature } from './SignaturePicker';
 import contracts from '../api/contracts';
 import { errorMessage } from '../api/http';
 import Ink from './Ink';
 export const money = (n) => Number(n).toLocaleString('vi-VN') + ' ₫';
-export function Choices({ sign, selected, choose }) {
+export function Choices({ selected, choose }) {
   const [page, set] = useState(1),
     [data, load] = useState(null);
   useEffect(() => {
     let live = true;
     load(null);
-    (sign ? signatures : tags)
+    tags
       .list({ page })
       .then((d) => live && load(d))
       .catch((e) => live && load({ error: errorMessage(e) }));
     return () => {
       live = false;
     };
-  }, [page, sign]);
+  }, [page]);
   if (!data) return <p>Đang tải…</p>;
   if (data.error) return <p className="error">{data.error}</p>;
   return (
     <>
-      <p>{sign ? 'Chọn chữ ký' : 'Nhãn · tùy chọn'}</p>
-      {!data.total && <small>{sign ? 'Hãy tạo mẫu trong mục Chữ ký trước.' : 'Chưa có nhãn'}</small>}
+      <p>Nhãn · tùy chọn</p>
+      {!data.total && <small>Chưa có nhãn</small>}
       {data.rows.map((row) => (
         <label className="choice" key={row.id}>
           <input
-            type={sign ? 'radio' : 'checkbox'}
+            type="checkbox"
             checked={selected.includes(row.id)}
             onChange={() =>
-              choose(
-                sign
-                  ? [row.id]
-                  : selected.includes(row.id)
-                    ? selected.filter((x) => x !== row.id)
-                    : [...selected, row.id],
-              )
+              choose(selected.includes(row.id) ? selected.filter((x) => x !== row.id) : [...selected, row.id])
             }
           />
           {row.name}
-          {sign && <Ink lines={row.strokes} />}
         </label>
       ))}
       {data.total > 8 && (
@@ -62,28 +56,47 @@ export default function Editor({ kind, row, run, api, busy, close, error }) {
     [lines, change] = useState(row.strokes || []),
     [selected, choose] = useState(row.tags || []);
   const parties = row.parties || [null];
-  const [samples, pick] = useState([]);
+  const [choices, pick] = useState([]);
   const contract = kind === 'contracts',
     sign = row.view && row.status === 'processing';
+  const options = useSignatures(sign);
+  const samples = parties.map((_, i) => {
+    const sample = selectedSignature(options, choices[i]);
+    return sample?.id ?? sample;
+  });
   function submit(e) {
     e.preventDefault();
+    const fields = new FormData(e.currentTarget);
     run(
       async () => {
         if (sign) return contracts.sign(row.id, samples);
         let data = { name };
+        if (kind === 'customers') Object.assign(data, Object.fromEntries(fields));
         if (kind === 'signatures') data.strokes = lines;
         if (contract) data.tags = selected;
         await api.save(row.id, data);
       },
       sign ? 'Đã ký tất cả PDF' : 'Đã lưu thành công',
+      sign ? { ...row, status: 'completed' } : null,
     );
   }
   return (
     <div className="overlay">
-      <form className="card dialog" onSubmit={submit}>
+      <form
+        className={row.view && row.status === 'completed' ? 'card dialog completed-dialog' : 'card dialog'}
+        onSubmit={submit}
+      >
         <fieldset disabled={busy}>
           <div className="bar">
-            <h2>{row.view ? row.name : row.id ? 'Chỉnh sửa' : 'Tạo mới'}</h2>
+            <h2>
+              {row.view
+                ? row.name
+                : row.id
+                  ? 'Chỉnh sửa'
+                  : kind === 'customers'
+                    ? 'Thêm khách hàng'
+                    : 'Tạo mới'}
+            </h2>
             <button type="button" onClick={close}>
               Đóng
             </button>
@@ -109,16 +122,13 @@ export default function Editor({ kind, row, run, api, busy, close, error }) {
                     ))}
                   </div>
                   {(row.status === 'completed' ? ['original', 'signed'] : ['original']).map((v) => (
-                    <button
-                      type="button"
-                      key={v}
-                      onClick={() => run(() => contracts.download(row.id, f, v))}
-                    >
+                    <button type="button" key={v} onClick={() => run(() => contracts.download(row.id, f, v))}>
                       ↓ {v === 'signed' ? 'Đã ký' : 'Bản gốc'}
                     </button>
                   ))}
                 </div>
               ))}
+              {row.status === 'completed' && <ContractPreview row={row} />}
               {sign && (
                 <>
                   {parties.map((p, i) => (
@@ -128,13 +138,13 @@ export default function Editor({ kind, row, run, api, busy, close, error }) {
                           {p.name} · {p.signer}
                         </h3>
                       )}
-                      <Choices
-                        sign
-                        selected={[samples[i]]}
-                        choose={([id]) =>
+                      <SignaturePicker
+                        options={options}
+                        choice={choices[i]}
+                        onChange={(update) =>
                           pick((old) => {
                             const next = [...old];
-                            next[i] = id;
+                            next[i] = typeof update === 'function' ? update(old[i]) : update;
                             return next;
                           })
                         }
@@ -143,7 +153,7 @@ export default function Editor({ kind, row, run, api, busy, close, error }) {
                   ))}
                   <p>
                     {row.parties
-                      ? 'Mô phỏng ký từng bên bằng mẫu của bạn tại các vị trí đã đặt. Không gửi yêu cầu đến người ký.'
+                      ? 'Mô phỏng ký từng bên tại các vị trí đã đặt. Không gửi yêu cầu đến người ký.'
                       : 'Chữ ký sẽ nằm ở góc dưới bên phải trang cuối.'}{' '}
                     Sau khi ký không thể sửa hoặc xóa.
                   </p>
@@ -153,15 +163,31 @@ export default function Editor({ kind, row, run, api, busy, close, error }) {
           ) : (
             <>
               <label>
-                Tên
+                {kind === 'customers' ? 'Tên khách hàng / tổ chức' : 'Tên'}
                 <input
                   required
                   pattern=".*\S.*"
-                  maxLength={contract ? 120 : 80}
+                  maxLength={contract ? 120 : kind === 'customers' ? 100 : 80}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
               </label>
+              {kind === 'customers' && (
+                <>
+                  <label>
+                    Người đại diện ký
+                    <input name="signer" required maxLength={100} defaultValue={row.signer} />
+                  </label>
+                  <label>
+                    Email nhận lời mời ký
+                    <input required name="email" type="email" maxLength={255} defaultValue={row.email} />
+                  </label>
+                  <label>
+                    Số điện thoại (tùy chọn)
+                    <input name="phone" type="tel" maxLength={25} defaultValue={row.phone} />
+                  </label>
+                </>
+              )}
               {kind === 'signatures' && (
                 <>
                   <p>Vẽ bằng chuột hoặc chạm tay</p>
@@ -194,17 +220,9 @@ export default function Editor({ kind, row, run, api, busy, close, error }) {
           {(!row.view || sign) && (
             <button
               className="primary"
-              disabled={
-                sign ? parties.some((_, i) => !samples[i]) : kind === 'signatures' && !lines.length
-              }
+              disabled={sign ? parties.some((_, i) => !samples[i]) : kind === 'signatures' && !lines.length}
             >
-              {busy
-                ? 'Đang xử lý…'
-                : sign
-                  ? 'Xác nhận ký'
-                  : contract && !row.id
-                    ? 'Xác nhận tạo'
-                    : 'Lưu'}
+              {busy ? 'Đang xử lý…' : sign ? 'Xác nhận ký' : contract && !row.id ? 'Xác nhận tạo' : 'Lưu'}
             </button>
           )}
         </fieldset>

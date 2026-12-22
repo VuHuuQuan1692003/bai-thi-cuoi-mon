@@ -11,6 +11,8 @@ export const registerSchema = z.object({
 });
 
 export const loginSchema = z.object({
+  invite: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  newPassword: password.optional(),
   email,
   password: z.string().min(1, 'Nhập mật khẩu').max(72),
 });

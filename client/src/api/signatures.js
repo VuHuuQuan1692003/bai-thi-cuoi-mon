@@ -1,2 +1,7 @@
 import resource from './resource';
-export default resource('signatures');
+import http from './http';
+export default {
+  ...resource('signatures'),
+  choices: async () => (await http.get('/signatures/choices/all')).data,
+  setDefault: (id) => http.put('/signatures/' + id + '/default'),
+};
