@@ -1,3 +1,4 @@
+import Profile from './pages/Profile';
 import Signing from './pages/Signing';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -15,6 +16,7 @@ export default function App() {
       <Route path="/register" element={<Register />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
+          <Route path="/profile" element={<Profile />} />
           <Route path="/sign/:id" element={<Signing />} />
           <Route path="/contracts/new" element={<CreateContract key="new" />} />
           <Route path="/contracts/:id/edit" element={<CreateContract key="edit" />} />

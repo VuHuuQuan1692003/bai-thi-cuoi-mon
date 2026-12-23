@@ -1,3 +1,4 @@
+import Accounts from '../components/Accounts';
 import customers from '../api/customers';
 import { useEffect, useState } from 'react';
 import contracts from '../api/contracts';
@@ -136,6 +137,7 @@ export default function Dashboard({ kind }) {
           ))}
         </div>
       )}
+      {admin && <Accounts />}
       {notice && <p role="status">{notice}</p>}
       {error && !row && (
         <p className="error">

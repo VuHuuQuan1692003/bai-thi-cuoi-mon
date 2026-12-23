@@ -16,6 +16,7 @@ export default function Layout() {
             <summary>{user.name}</summary>
             <section>
               {user.email} · {user.role}
+              <NavLink to="/profile">Hồ sơ cá nhân</NavLink>
               <button onClick={logout}>Đăng xuất</button>
             </section>
           </details>
