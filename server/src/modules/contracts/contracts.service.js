@@ -1,4 +1,4 @@
-import { dispatch } from '../invitations.js';
+import { dispatch, mailer } from '../invitations.js';
 import { query } from '../../config/db.js';
 import { PDFDocument, rgb } from 'pdf-lib';
 import { AppError } from '../../utils/AppError.js';
@@ -103,7 +103,7 @@ export default {
       }
     }
     const result = await base.save(uid, data, id, files, price);
-    if (result.shared) {
+    if (result.shared && mailer.ready()) {
       try {
         result.delivery = await dispatch(uid, result.id);
       } catch {

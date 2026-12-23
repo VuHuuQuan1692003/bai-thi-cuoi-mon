@@ -7,7 +7,7 @@ import { validate } from '../middlewares/validate.js';
 import { asyncHandler as wrap } from '../utils/asyncHandler.js';
 import { AppError } from '../utils/AppError.js';
 import { id as userId, params, transaction, missing } from './shared.js';
-import { digest, dispatch } from './invitations.js';
+import { digest, dispatch, mailer } from './invitations.js';
 import { body } from './signatures/signatures.schema.js';
 import { draw } from './contracts/contracts.service.js';
 import { active, event, stop, expire } from './contracts/lifecycle.js';
@@ -30,8 +30,8 @@ router.get(
     if (status) args.push(status);
     const order = { new: 'c.id DESC', old: 'c.id ASC', name: 'c.name,c.id' }[sort];
     const [rows] = await pool.query(
-      `SELECT c.id,c.name,c.code,c.contract_type,c.created_at,c.status,i.sent_at,c.deadline,c.stop_reason,
-    c.status='processing' AND EXISTS(SELECT 1 FROM signing_parties p WHERE p.contract_id=c.id AND p.user_id=i.user_id AND p.signed_at IS NULL) needs_signature` +
+      `SELECT c.id,c.name,c.code,c.contract_type,c.created_at,c.status,i.sent_at,i.internal_at,c.deadline,c.stop_reason,
+    c.status='processing' AND (i.internal_at IS NOT NULL OR i.sent_at IS NOT NULL) AND EXISTS(SELECT 1 FROM signing_parties p WHERE p.contract_id=c.id AND p.user_id=i.user_id AND p.signed_at IS NULL) needs_signature` +
         where +
         ' ORDER BY ' +
         order +
@@ -71,7 +71,7 @@ async function access(db, req, lock = false) {
       );
   }
   const [parties] = await db.query(
-    'SELECT p.party_index,p.user_id,p.signed_at,i.delivery,i.sent_at FROM signing_parties p LEFT JOIN signing_invites i ON i.contract_id=p.contract_id AND i.user_id=p.user_id WHERE p.contract_id=? ORDER BY p.party_index',
+    'SELECT p.party_index,p.user_id,p.signed_at,i.delivery,i.sent_at,i.internal_at FROM signing_parties p LEFT JOIN signing_invites i ON i.contract_id=p.contract_id AND i.user_id=p.user_id WHERE p.contract_id=? ORDER BY p.party_index',
     [id],
   );
   if (!parties.length || (!owner && !parties.some((p) => p.user_id === uid))) throw missing();
@@ -85,12 +85,15 @@ async function access(db, req, lock = false) {
     stopped_at: row.stopped_at,
     stopped_by: row.stopped_by,
     owner,
+    emailConfigured: owner && mailer.ready(),
     parties: parties.map((p) => ({
       name: row.parties[p.party_index].name,
       signer: row.parties[p.party_index].signer,
       mine: p.user_id === uid,
+      internal: owner && !!p.internal_at,
       delivery: owner ? p.delivery : undefined,
       target: owner ? p.user_id : undefined,
+      waiting: !owner && p.user_id === uid && !p.sent_at && !p.internal_at,
       signed: !!p.signed_at,
       signedAt: p.signed_at,
     })),
@@ -152,7 +155,7 @@ router.post(
     await transaction(async (db) => {
       const row = await access(db, req, true);
       active(row);
-      if (row.owner || !row.parties.some((p) => p.mine && !p.signed))
+      if (row.owner || !row.parties.some((p) => p.mine && !p.signed && !p.waiting))
         throw new AppError(403, 'ROLE', 'Chỉ người được mời chưa ký mới được từ chối.');
       await stop(db, row.id, req.user.id, 'rejected', req.body.reason);
     });
@@ -165,6 +168,8 @@ router.post(
   wrap(async (req, res) => {
     const row = await access(pool, req);
     if (!row.owner || row.status !== 'processing') throw missing();
+    if (!mailer.ready())
+      throw new AppError(409, 'MAIL', 'Chưa cấu hình gửi email. Lời mời nội bộ vẫn có hiệu lực.');
     res.json(await dispatch(req.user.id, row.id, req.body?.target));
   }),
 );
@@ -174,7 +179,7 @@ router.post(
   wrap(async (req, res) => {
     await transaction(async (db) => {
       const row = await access(db, req, true);
-      if (row.status !== 'processing' || !row.parties.some((p) => p.mine && !p.signed))
+      if (row.status !== 'processing' || !row.parties.some((p) => p.mine && !p.signed && !p.waiting))
         throw new AppError(409, 'SIGNED', 'Không còn vị trí cần bạn ký.');
       await db.query(
         'UPDATE signing_parties SET signed_at=NOW(), strokes=? WHERE contract_id=? AND user_id=? AND signed_at IS NULL',

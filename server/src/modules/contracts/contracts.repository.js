@@ -1,5 +1,5 @@
 import { active, event, stop, expire } from './lifecycle.js';
-import { assignParties } from '../invitations.js';
+import { assignParties, resolveParties, mailer } from '../invitations.js';
 import { repository, missing, transaction } from '../shared.js';
 import { pool, query } from '../../config/db.js';
 import { AppError } from '../../utils/AppError.js';
@@ -107,6 +107,10 @@ COALESCE(SUM(IF(c.fee_recorded=0 OR d.id IS NULL,0,c.unit_price)),0) fees FROM c
     price,
   ) {
     return transaction(async (db) => {
+      const recipients = status === 'processing' && parties ? await resolveParties(db, uid, parties) : [];
+      const requiresActivation = recipients.some((r) => r.activation);
+      const savedDraft = requiresActivation && !mailer.ready();
+      if (savedDraft) status = 'draft';
       if (id) {
         await lock(db, uid, id, ['draft']);
         if (originalIds) {
@@ -162,11 +166,18 @@ COALESCE(SUM(IF(c.fee_recorded=0 OR d.id IS NULL,0,c.unit_price)),0) fees FROM c
         ]);
       }
 
-      const shared = status === 'processing' && (await assignParties(db, uid, id, parties));
+      const shared = status === 'processing' && recipients.some((r) => r.id !== uid);
+      const internal = shared ? await assignParties(db, uid, id, recipients) : 0;
       await event(db, id, uid, parties && status === 'processing' ? 'started' : 'draft');
-      if (status === 'processing' && parties)
+      if (!requiresActivation && status === 'processing' && parties)
         await db.query('UPDATE contracts SET fee_recorded=1 WHERE id=?', [id]);
-      return { id, shared };
+      return {
+        id,
+        shared,
+        internal,
+        savedDraft,
+        activationRequired: savedDraft ? recipients.flatMap((r, i) => (r.activation ? [i] : [])) : undefined,
+      };
     });
   },
   remove(uid, id) {
