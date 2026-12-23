@@ -1,14 +1,17 @@
 import { Router } from 'express';
-import { pool } from '../config/db.js';
+import { z } from 'zod';
+import { history } from './contracts/contracts.repository.js';
+import { pool, query } from '../config/db.js';
 import { requireAuth } from '../middlewares/auth.js';
 import { validate } from '../middlewares/validate.js';
 import { asyncHandler as wrap } from '../utils/asyncHandler.js';
 import { AppError } from '../utils/AppError.js';
-import { params, transaction, missing } from './shared.js';
+import { id as userId, params, transaction, missing } from './shared.js';
 import { digest, dispatch } from './invitations.js';
 import { body } from './signatures/signatures.schema.js';
 import { draw } from './contracts/contracts.service.js';
-import { file, listSchema } from './contracts/contracts.schema.js';
+import { active, event, stop, expire } from './contracts/lifecycle.js';
+import { file, reason, listSchema } from './contracts/contracts.schema.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -16,18 +19,19 @@ router.get(
   '/',
   validate({ query: listSchema }),
   wrap(async (req, res) => {
+    await expire();
     const { page, q, sort, status } = req.validatedQuery;
     const args = [req.user.id, req.user.id, '%' + q + '%'];
     const where =
       ` FROM contracts c JOIN signing_invites i ON i.contract_id=c.id
-    WHERE i.user_id=? AND c.user_id<>? AND c.deleted_at IS NULL AND c.status IN ('processing','completed')
+    WHERE i.user_id=? AND c.user_id<>? AND c.deleted_at IS NULL AND c.status<>'draft'
     AND c.name LIKE ? AND EXISTS (SELECT 1 FROM signing_parties p WHERE p.contract_id=c.id AND p.user_id=i.user_id)` +
       (status ? ' AND c.status=?' : '');
     if (status) args.push(status);
     const order = { new: 'c.id DESC', old: 'c.id ASC', name: 'c.name,c.id' }[sort];
     const [rows] = await pool.query(
-      `SELECT c.id,c.name,c.code,c.contract_type,c.created_at,c.status,
-    EXISTS(SELECT 1 FROM signing_parties p WHERE p.contract_id=c.id AND p.user_id=i.user_id AND p.signed_at IS NULL) needs_signature` +
+      `SELECT c.id,c.name,c.code,c.contract_type,c.created_at,c.status,i.sent_at,c.deadline,c.stop_reason,
+    c.status='processing' AND EXISTS(SELECT 1 FROM signing_parties p WHERE p.contract_id=c.id AND p.user_id=i.user_id AND p.signed_at IS NULL) needs_signature` +
         where +
         ' ORDER BY ' +
         order +
@@ -42,11 +46,15 @@ async function access(db, req, lock = false) {
   const { id } = req.params;
   const uid = req.user.id;
   const [[row]] = await db.query(
-    'SELECT id,user_id,name,code,status,parties FROM contracts WHERE id=? AND deleted_at IS NULL' +
+    'SELECT id,user_id,name,code,status,parties,deadline,stop_reason,stopped_at,stopped_by FROM contracts WHERE id=? AND deleted_at IS NULL' +
       (lock ? ' FOR UPDATE' : ''),
     [id],
   );
-  if (!row || !['processing', 'completed'].includes(row.status)) throw missing();
+  if (!row || row.status === 'draft') throw missing();
+  if (row.status === 'processing' && row.deadline && row.deadline <= new Date()) {
+    row.status = 'expired';
+    row.stopped_at = row.deadline;
+  }
   const owner = row.user_id === uid;
   if (!owner) {
     const link = req.get('X-Invite');
@@ -63,7 +71,7 @@ async function access(db, req, lock = false) {
       );
   }
   const [parties] = await db.query(
-    'SELECT party_index,user_id,signed_at FROM signing_parties WHERE contract_id=? ORDER BY party_index',
+    'SELECT p.party_index,p.user_id,p.signed_at,i.delivery,i.sent_at FROM signing_parties p LEFT JOIN signing_invites i ON i.contract_id=p.contract_id AND i.user_id=p.user_id WHERE p.contract_id=? ORDER BY p.party_index',
     [id],
   );
   if (!parties.length || (!owner && !parties.some((p) => p.user_id === uid))) throw missing();
@@ -72,12 +80,19 @@ async function access(db, req, lock = false) {
     name: row.name,
     code: row.code,
     status: row.status,
+    deadline: row.deadline,
+    stop_reason: row.stop_reason,
+    stopped_at: row.stopped_at,
+    stopped_by: row.stopped_by,
     owner,
     parties: parties.map((p) => ({
       name: row.parties[p.party_index].name,
       signer: row.parties[p.party_index].signer,
       mine: p.user_id === uid,
+      delivery: owner ? p.delivery : undefined,
+      target: owner ? p.user_id : undefined,
       signed: !!p.signed_at,
+      signedAt: p.signed_at,
     })),
   };
 }
@@ -86,11 +101,12 @@ router.get(
   validate({ params }),
   wrap(async (req, res) => {
     const row = await access(pool, req);
+    await event(pool, row.id, req.user.id, 'opened');
     const [files] = await pool.query(
       'SELECT id,name,placements FROM documents WHERE contract_id=? ORDER BY id',
       [row.id],
     );
-    res.set('Cache-Control', 'no-store').json({ ...row, files });
+    res.set('Cache-Control', 'no-store').json({ ...row, files, events: await history(query, row.id) });
   }),
 );
 router.get(
@@ -125,21 +141,36 @@ router.get(
       [row.id, doc],
     );
     if (!data?.pdf) throw missing();
+    await event(pool, row.id, req.user.id, 'file', doc + ' · ' + version);
     res.set('Cache-Control', 'no-store').attachment('contract.pdf').send(data.pdf);
   }),
 );
 router.post(
+  '/:id/reject',
+  validate({ params, body: reason }),
+  wrap(async (req, res) => {
+    await transaction(async (db) => {
+      const row = await access(db, req, true);
+      active(row);
+      if (row.owner || !row.parties.some((p) => p.mine && !p.signed))
+        throw new AppError(403, 'ROLE', 'Chỉ người được mời chưa ký mới được từ chối.');
+      await stop(db, row.id, req.user.id, 'rejected', req.body.reason);
+    });
+    res.sendStatus(204);
+  }),
+);
+router.post(
   '/:id/resend',
-  validate({ params }),
+  validate({ params, body: z.object({ target: userId.optional() }).optional() }),
   wrap(async (req, res) => {
     const row = await access(pool, req);
     if (!row.owner || row.status !== 'processing') throw missing();
-    res.json(await dispatch(req.user.id, row.id));
+    res.json(await dispatch(req.user.id, row.id, req.body?.target));
   }),
 );
 router.post(
   '/:id',
-  validate({ params, body: body.pick({ strokes: true }) }),
+  validate({ params, body: body.pick({ strokes: true }).extend({ consent: z.literal(true) }) }),
   wrap(async (req, res) => {
     await transaction(async (db) => {
       const row = await access(db, req, true);
@@ -149,6 +180,8 @@ router.post(
         'UPDATE signing_parties SET signed_at=NOW(), strokes=? WHERE contract_id=? AND user_id=? AND signed_at IS NULL',
         [JSON.stringify(req.body.strokes), row.id, req.user.id],
       );
+      const [versions] = await db.query('SELECT id FROM documents WHERE contract_id=? ORDER BY id', [row.id]);
+      await event(db, row.id, req.user.id, 'signed', 'JWT · PDF #' + versions.map((d) => d.id).join(', '));
       const [all] = await db.query(
         'SELECT strokes FROM signing_parties WHERE contract_id=? ORDER BY party_index',
         [row.id],
@@ -165,6 +198,7 @@ router.post(
         );
         await db.query('UPDATE documents SET signed_pdf=? WHERE id=?', [pdf, doc.id]);
       }
+      await event(db, row.id, req.user.id, 'completed');
       await db.query("UPDATE contracts SET status='completed',signed_at=NOW() WHERE id=?", [row.id]);
     });
     res.sendStatus(204);

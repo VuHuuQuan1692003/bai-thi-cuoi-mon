@@ -64,7 +64,15 @@ export default {
     if (!id || data.originalIds) {
       const draft = data.status === 'draft';
       for (const party of data.parties ?? []) {
-        if (!party.source) continue;
+        if (!party.source) {
+          if (!draft)
+            throw new AppError(
+              400,
+              'PARTNER',
+              'Hãy chọn tài khoản hoặc khách hàng cho từng bên trước khi gửi.',
+            );
+          continue;
+        }
         const { type, id: partnerId } = party.source;
         const [partner] =
           type === 'customer'
