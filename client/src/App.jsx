@@ -1,3 +1,4 @@
+import Notifications from './components/Notifications';
 import Profile from './pages/Profile';
 import OwnedContract from './pages/OwnedContract';
 import Signing from './pages/Signing';
@@ -22,6 +23,7 @@ export default function App() {
           <Route path="/dashboard" element={<Dashboard key="personal" />} />
           {user?.role === 'admin' && <Route path="/admin" element={<Dashboard key="admin" admin />} />}
           <Route path="/contracts/:id/sign" element={<OwnedContract key="owned" />} />
+          <Route path="/notifications" element={<Notifications />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/sign/:id" element={<Signing />} />
           <Route path="/contracts/new" element={<CreateContract key="new" />} />

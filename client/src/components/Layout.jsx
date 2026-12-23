@@ -1,3 +1,4 @@
+import { NotificationBell, NotificationProvider } from './Notifications';
 import {
   LayoutDashboard,
   Inbox,
@@ -17,7 +18,7 @@ import { useAuth } from '../context/AuthContext';
 export default function Layout() {
   const { user, logout } = useAuth();
   return (
-    <>
+    <NotificationProvider key={user.id}>
       <header>
         <nav>
           <strong>
@@ -54,6 +55,7 @@ export default function Layout() {
               Quản trị
             </NavLink>
           )}
+          <NotificationBell />
           <details>
             <summary>
               <CircleUserRound size={17} aria-hidden="true" />
@@ -77,6 +79,6 @@ export default function Layout() {
       <main>
         <Outlet />
       </main>
-    </>
+    </NotificationProvider>
   );
 }

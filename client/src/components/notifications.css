@@ -1,0 +1,224 @@
+.bell-root {
+  position: relative;
+  margin-left: auto;
+}
+nav .bell-root + details {
+  margin-left: 4px;
+}
+.bell-root .bell-trigger {
+  position: relative;
+  padding: 0;
+  width: 40px;
+  border-radius: 50%;
+  border: 0;
+  color: #284859;
+}
+.bell-trigger[aria-expanded='true'] {
+  background: #e6f5f2;
+  color: #076a61;
+}
+.bell-trigger span {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 20px;
+  padding: 1px 4px;
+  border-radius: 12px;
+  background: #ca3047;
+  border: 2px solid white;
+  color: white;
+  font-size: 11px;
+  line-height: 15px;
+}
+.bell-popup {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 8;
+  width: min(406px, calc(100vw - 24px));
+  border: 1px solid #dee7ee;
+  background: white;
+  border-radius: 17px;
+  box-shadow: 0 16px 52px #16334429;
+  overflow: hidden;
+}
+.notifications {
+  color: #193548;
+  font-size: 14px;
+}
+.notifications.compact {
+  display: flex;
+  flex-direction: column;
+  max-height: min(640px, calc(100dvh - 100px));
+}
+.notifications.full-feed {
+  margin: 16px auto;
+  max-width: 850px;
+  padding: 0;
+  overflow: hidden;
+}
+.feed-heading,
+.feed-filters,
+.notifications footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px;
+}
+.feed-heading {
+  justify-content: space-between;
+  padding-bottom: 4px;
+}
+.feed-heading h2 {
+  font-size: 20px;
+}
+.notifications button {
+  background: transparent;
+  border: 0;
+  font-size: 13px;
+  padding: 8px;
+  color: #08756d;
+  min-height: 34px;
+}
+.feed-filters {
+  border-bottom: 1px solid #e4ebef;
+  padding-block: 8px 12px;
+}
+.feed-filters button {
+  border-radius: 18px;
+  padding-inline: 14px;
+  color: #60758a;
+}
+.feed-filters button[aria-pressed='true'] {
+  background: #dff4ee;
+  color: #056357;
+}
+.compact .feed-items {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.feed-items > p,
+.feed-items > button {
+  display: block;
+  text-align: center;
+  margin: 25px auto;
+  color: #61778a;
+}
+.feed-row {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid #e7edf1;
+}
+.feed-row.unread {
+  background: #f0f9f7;
+}
+.notifications .feed-open {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 12px;
+  min-width: 0;
+  border-radius: 0;
+  padding: 16px;
+  color: #193548;
+}
+.feed-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+.feed-text b {
+  font-size: 14px;
+}
+.feed-text span {
+  font-weight: 400;
+  color: #455e71;
+}
+.feed-text time {
+  font-size: 12px;
+  color: #62758a;
+  margin-top: 3px;
+}
+.feed-row .feed-icon {
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  color: #096b64;
+  border-radius: 12px;
+  background: #d8f1eb;
+}
+.feed-icon.rejected,
+.feed-icon.cancelled,
+.feed-icon.expired {
+  background: #ffe6eb;
+  color: #b52746;
+}
+.feed-icon.due,
+.feed-icon.extended {
+  background: #ffefd7;
+  color: #935510;
+}
+.feed-icon.started,
+.feed-icon.signed {
+  background: #e1edff;
+  color: #275bad;
+}
+.notifications .feed-read {
+  margin-right: 10px;
+  position: relative;
+}
+.feed-read:after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+  background: #08867b;
+}
+.notifications .feed-all {
+  display: flex;
+  color: #086d64;
+  padding: 15px;
+  font-size: 14px;
+  justify-content: center;
+}
+.notifications footer {
+  justify-content: flex-end;
+  margin: 0;
+}
+.ink-toast-info {
+  --accent: #2761af;
+}
+@media (max-width: 1240px) {
+  nav .bell-root {
+    order: -2;
+  }
+  nav .bell-root + details {
+    order: -1;
+  }
+}
+@media (max-width: 760px) {
+  .bell-root {
+    position: static;
+  }
+  header nav {
+    position: relative;
+  }
+  .bell-popup {
+    top: 62px;
+    right: 12px;
+  }
+  nav .bell-root + details summary {
+    max-width: 36vw;
+  }
+}
+
+/* Keep the bell and account controls accessible when a toast appears. */
+body:has(.bell-root) .ink-toasts { top: max(80px,env(safe-area-inset-top)); }
+body:has(.bell-popup) .ink-toasts { top:auto;bottom:16px;left:16px;right:auto; }
