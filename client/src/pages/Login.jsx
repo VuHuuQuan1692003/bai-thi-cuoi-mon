@@ -1,3 +1,5 @@
+import { LogIn } from 'lucide-react';
+import { toast } from '../toast';
 import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -9,23 +11,24 @@ export default function Login() {
   const { id, invite } = state || {};
   const [activate, setActivate] = useState(Boolean(state?.activate));
   const [form, setForm] = useState({ email: '', password: '' });
-  const [error, setError] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
 
-  if (user) return <Navigate to="/" state={invite ? { id, invite } : null} replace />;
+  if (user) return <Navigate to={invite && id ? '/sign/' + id + '#' + invite : '/dashboard'} replace />;
   if (search || hash) return <Navigate to="/login" replace />;
 
   const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
   const onSubmit = async (e) => {
     e.preventDefault();
-    setError('');
+
     setSubmitting(true);
     try {
       await login({ ...form, invite, newPassword: activate ? form.newPassword : undefined });
+      toast.success('Đăng nhập thành công.');
     } catch (err) {
       if (err.response?.data?.error?.code === 'ACTIVATE') setActivate(true);
-      setError(errorMessage(err));
+      toast.error(errorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -34,7 +37,7 @@ export default function Login() {
   return (
     <form className="card auth" onSubmit={onSubmit}>
       <h1>Đăng nhập</h1>
-      {error && <p className="error">{error}</p>}
+
       <label>
         Email
         <input name="email" type="email" value={form.email} onChange={onChange} required autoFocus />
@@ -75,6 +78,7 @@ export default function Login() {
         </label>
       )}
       <button type="submit" disabled={submitting}>
+        <LogIn size={17} aria-hidden="true" />
         {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
       </button>
       <p className="muted">

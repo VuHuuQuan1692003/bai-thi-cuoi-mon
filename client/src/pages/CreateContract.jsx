@@ -1,3 +1,17 @@
+import {
+  RefreshCw,
+  Trash2,
+  UserPlus,
+  MapPin,
+  Plus,
+  FileText,
+  X,
+  Save,
+  Send,
+  ArrowLeft,
+  Upload,
+} from 'lucide-react';
+import { toast } from '../toast';
 import customers, { partners } from '../api/customers';
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -17,7 +31,7 @@ const party = (user) => ({
 export default function CreateContract() {
   const { id } = useParams();
   const [draft, setDraft] = useState(null);
-  const [error, fail] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
   useEffect(() => {
     if (!id) return;
     let live = true;
@@ -39,8 +53,13 @@ export default function CreateContract() {
       );
       if (live) setDraft({ row, files, marks, parties });
     }
-    fail('');
-    restore().catch((e) => live && fail(errorMessage(e)));
+    setLoadFailed(false);
+    restore().catch((e) => {
+      if (live) {
+        setLoadFailed(true);
+        toast.error(errorMessage(e));
+      }
+    });
     return () => {
       live = false;
     };
@@ -48,8 +67,18 @@ export default function CreateContract() {
   if (id && String(draft?.row.id) !== id)
     return (
       <>
-        <Link to="/">← Hợp đồng</Link>
-        {error ? <p className="error">{error}</p> : <p>Đang tải hợp đồng và các tệp PDF…</p>}
+        <Link to="/contracts">
+          <ArrowLeft size={17} aria-hidden="true" />
+          Hợp đồng
+        </Link>
+        {loadFailed ? (
+          <button onClick={() => window.location.reload()}>
+            <RefreshCw size={17} aria-hidden="true" />
+            Thử lại
+          </button>
+        ) : (
+          <p>Đang tải hợp đồng và các tệp PDF…</p>
+        )}
       </>
     );
   return <ContractForm key={id || 'new'} draft={id ? draft : null} />;
@@ -61,14 +90,14 @@ function ContractForm({ draft }) {
   const [directory, setDirectory] = useState({ customers: [], users: [] });
   const [adding, setAdding] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [customerError, setCustomerError] = useState('');
+
   useEffect(() => {
     let live = true;
     partners()
       .then((data) => {
         if (live) setDirectory(data);
       })
-      .catch((e) => live && fail(errorMessage(e)));
+      .catch((e) => live && toast.error(errorMessage(e)));
     return () => {
       live = false;
     };
@@ -102,9 +131,10 @@ function ContractForm({ draft }) {
     setSaving(true);
     try {
       await task();
+      toast.success('Đã thêm khách hàng.');
       setAdding(null);
     } catch (e) {
-      setCustomerError(errorMessage(e));
+      toast.error(errorMessage(e));
     } finally {
       setSaving(false);
     }
@@ -120,14 +150,13 @@ function ContractForm({ draft }) {
   const [marks, mark] = useState(draft?.marks || []),
     [tags, choose] = useState(row?.tags || []);
   const [price, setPrice] = useState(row?.unit_price ?? null),
-    [error, fail] = useState(''),
     [busy, wait] = useState(false);
   useEffect(() => {
     if (row) return;
     contracts
       .stats(false)
       .then((d) => setPrice(d.price))
-      .catch((e) => fail(errorMessage(e)));
+      .catch((e) => toast.error(errorMessage(e)));
   }, [row]);
   function switchFile(item) {
     open(item);
@@ -141,11 +170,10 @@ function ContractForm({ draft }) {
       items.length + files.length > 5 ||
       items.some((f) => !f.size || f.size > 5242880 || !f.name.toLowerCase().endsWith('.pdf'))
     )
-      return fail('Chọn tối đa 5 PDF, mỗi tệp không quá 5 MB.');
+      return toast.error('Chọn tối đa 5 PDF, mỗi tệp không quá 5 MB.');
     const next = items.map((data) => ({ key: key(), data }));
     setFiles([...files, ...next]);
     switchFile(next[0]);
-    fail('');
   }
   function deleteFile(item) {
     const next = files.filter((f) => f !== item);
@@ -164,15 +192,21 @@ function ContractForm({ draft }) {
     if (busy) return;
     const isDraft = e.nativeEvent.submitter?.value === 'draft';
     if (parties.some((p) => currentSource(p) === 'stale'))
-      return fail('Hãy chọn lại đối tác đã thay đổi hoặc không còn trong danh sách.');
+      return toast.error('Hãy chọn lại đối tác đã thay đổi hoặc không còn trong danh sách.');
     if (!isDraft) {
-      if (!files.length) return fail('Hãy chọn PDF.');
+      if (parties.some((p) => !p.source))
+        return toast.error(
+          'Hãy chọn tài khoản hoặc khách hàng cho từng bên. Chỉ bản nháp cho phép nhập thủ công.',
+        );
+      if (!files.length) return toast.error('Hãy chọn PDF.');
       if (files.some((f) => !marks.some((m) => m.file === f.key)))
-        return fail('Mỗi PDF cần ít nhất một chân ký.');
+        return toast.error('Mỗi PDF cần ít nhất một chân ký.');
       if (parties.some((p) => !marks.some((m) => m.party === p.key)))
-        return fail('Hãy đặt ít nhất một chân ký cho từng bên.');
+        return toast.error('Hãy đặt ít nhất một chân ký cho từng bên.');
     }
     const data = new FormData(e.currentTarget);
+    if (data.get('deadline')) data.set('deadline', new Date(data.get('deadline')).toISOString());
+    else data.delete('deadline');
     data.set('status', isDraft ? 'draft' : 'processing');
     if (row) data.set('originalIds', JSON.stringify(row.files.map((f) => f.id)));
     else data.set('requestId', requestId);
@@ -195,24 +229,29 @@ function ContractForm({ draft }) {
     files.forEach((f) => data.append('files', f.data));
     tags.forEach((t) => data.append('tags', t));
     wait(true);
-    fail('');
+
     try {
       const { data: result } = await contracts.save(row?.id, data);
-      navigate('/', {
-        replace: true,
-        state: {
-          notice:
-            (isDraft ? 'Đã lưu nháp ' : 'Đã bắt đầu luồng ký cho hợp đồng ') +
-            data.get('code') +
-            (result.delivery?.failed
-              ? ' · Chưa gửi được đầy đủ email. Mở Xem và ký để gửi lại.'
-              : result.delivery?.sent
-                ? ' · Đã gửi ' + result.delivery.sent + ' lời mời ký.'
-                : ''),
-        },
-      });
+      const notify = result.savedDraft || result.delivery?.failed ? toast.warning : toast.success;
+      notify(
+        (result.savedDraft
+          ? 'Bên ' +
+            result.activationRequired.map((i) => String.fromCharCode(65 + i)).join(', ') +
+            ' cần email kích hoạt. Để ký nội bộ, hãy chọn tài khoản đã kích hoạt. Đã lưu nháp miễn phí · '
+          : isDraft
+            ? 'Đã lưu nháp '
+            : 'Đã bắt đầu luồng ký cho hợp đồng ') +
+          data.get('code') +
+          (result.internal ? ' · Đã mời ' + result.internal + ' người ký trong hệ thống.' : '') +
+          (result.delivery?.failed
+            ? ' · Chưa gửi được đầy đủ email. Mở Xem và ký để gửi lại.'
+            : result.delivery?.sent
+              ? ' · Đã gửi ' + result.delivery.sent + ' email mời ký.'
+              : ''),
+      );
+      navigate('/contracts', { replace: true });
     } catch (e) {
-      fail(
+      toast.error(
         e.response?.data?.error?.code === 'DUPLICATE'
           ? 'Mã hợp đồng hoặc yêu cầu đã tồn tại.'
           : errorMessage(e),
@@ -223,7 +262,10 @@ function ContractForm({ draft }) {
   return (
     <>
       <form className="create" onSubmit={submit}>
-        <Link to="/">← Hợp đồng</Link>
+        <Link to="/contracts">
+          <ArrowLeft size={17} aria-hidden="true" />
+          Hợp đồng
+        </Link>
         <h1>{row ? 'Sửa bản nháp' : 'Tạo hợp đồng'}</h1>
         {row && !row.parties && (
           <p>
@@ -233,6 +275,20 @@ function ContractForm({ draft }) {
         )}
         <fieldset disabled={busy}>
           <section className="card meta">
+            <label>
+              Hạn ký (giờ địa phương · {Intl.DateTimeFormat().resolvedOptions().timeZone})
+              <input
+                type="datetime-local"
+                name="deadline"
+                defaultValue={
+                  row?.deadline
+                    ? new Date(Date.parse(row.deadline) - new Date(row.deadline).getTimezoneOffset() * 60000)
+                        .toISOString()
+                        .slice(0, 16)
+                    : ''
+                }
+              />
+            </label>
             <label>
               Mã hợp đồng
               <input
@@ -283,15 +339,22 @@ function ContractForm({ draft }) {
                   <div className="bar">
                     <strong>Bên {String.fromCharCode(65 + i)}</strong>
                     {parties.length > 1 && (
-                      <button type="button" className="danger" onClick={() => deleteParty(p)}>
-                        Xóa bên
+                      <button
+                        type="button"
+                        className="danger"
+                        onClick={() => deleteParty(p)}
+                        data-icon-only=""
+                        title="Xóa bên ký"
+                        aria-label="Xóa bên ký"
+                      >
+                        <Trash2 size={17} aria-hidden="true" />
                       </button>
                     )}
                   </div>
                   <label>
                     Chọn đối tác
                     <select value={currentSource(p)} onChange={(e) => pickPartner(p.key, e.target.value)}>
-                      <option value="">Nhập thủ công</option>
+                      <option value="">Nhập thủ công (chỉ lưu nháp)</option>
                       {currentSource(p) === 'stale' && (
                         <option disabled value="stale">
                           Chọn lại đối tác
@@ -316,11 +379,11 @@ function ContractForm({ draft }) {
                   <button
                     type="button"
                     onClick={() => {
-                      setCustomerError('');
                       setAdding(p.key);
                     }}
                   >
-                    ＋ Thêm khách hàng
+                    <UserPlus size={17} aria-hidden="true" />
+                    Thêm khách hàng
                   </button>
                   {p.source?.type === 'customer' && (
                     <small>
@@ -352,7 +415,8 @@ function ContractForm({ draft }) {
                     }}
                     onClick={() => select(p.key)}
                   >
-                    ↳ {p.signer || 'Chọn chân ký'} · {marks.filter((m) => m.party === p.key).length} vị trí
+                    <MapPin size={17} aria-hidden="true" />
+                    {p.signer || 'Chọn chân ký'} · {marks.filter((m) => m.party === p.key).length} vị trí
                   </button>
                 </section>
               ))}
@@ -365,7 +429,8 @@ function ContractForm({ draft }) {
                   select(p.key);
                 }}
               >
-                ＋ Thêm bên ký
+                <Plus size={17} aria-hidden="true" />
+                Thêm bên ký
               </button>
               <details>
                 <summary>Nhãn ({tags.length})</summary>
@@ -376,7 +441,8 @@ function ContractForm({ draft }) {
               <div className="bar">
                 <h3>Tài liệu PDF</h3>
                 <label className="upload">
-                  ＋ Chọn file PDF
+                  <Upload size={17} aria-hidden="true" />
+                  Chọn file PDF
                   <input type="file" multiple accept=".pdf" onChange={addFiles} />
                 </label>
               </div>
@@ -384,10 +450,17 @@ function ContractForm({ draft }) {
               {files.map((f) => (
                 <div className="fileRow" key={f.key}>
                   <button type="button" className={f === file ? 'current' : ''} onClick={() => switchFile(f)}>
+                    <FileText size={17} aria-hidden="true" />
                     {f.data.name} · {marks.filter((m) => m.file === f.key).length} chân ký
                   </button>
-                  <button type="button" aria-label="Bỏ file" onClick={() => deleteFile(f)}>
-                    ×
+                  <button
+                    type="button"
+                    onClick={() => deleteFile(f)}
+                    data-icon-only=""
+                    title="Bỏ file"
+                    aria-label="Bỏ file"
+                  >
+                    <X size={17} aria-hidden="true" />
                   </button>
                 </div>
               ))}
@@ -424,31 +497,21 @@ function ContractForm({ draft }) {
             </section>
           </div>
           <div className="card checkout bar">
-            {error && (
-              <div className="error" role="alert">
-                {error}
-              </div>
-            )}
             <div>
               {files.length} PDF · {marks.length} chân ký{' '}
               <strong>{price ? money(price * files.length) : 'Đang tải phí…'}</strong>
-              {directory.emailConfigured === false &&
-                parties.some(
-                  (p) => p.source && (p.source.type === 'customer' || p.source.id !== user.id),
-                ) && (
-                  <p className="error">
-                    Chưa cấu hình email hoặc URL HTTPS. Hợp đồng vẫn chuyển sang Đang xử lý. Bạn cần gửi lại
-                    lời mời sau khi cấu hình.
-                  </p>
-                )}
               <small>
-                Lưu nháp miễn phí. Khi bắt đầu luồng ký, hợp đồng sẽ được tính phí và không thể chỉnh sửa.
+                Tài khoản đã kích hoạt nhận lời mời trong mục Hợp đồng được mời ký. Người mới cần email kích
+                hoạt. Lưu nháp miễn phí. Phí được ghi nhận khi bắt đầu tự ký hoặc gửi đủ lời mời. Sau khi bắt
+                đầu ký, bạn không thể sửa nội dung.
               </small>
             </div>
             <button type="submit" formNoValidate value="draft">
+              <Save size={17} aria-hidden="true" />
               Lưu nháp
             </button>
             <button type="submit" value="processing" className="primary" disabled={!price}>
+              <Send size={17} aria-hidden="true" />
               {busy ? 'Đang lưu…' : 'Thực hiện luồng ký'}
             </button>
           </div>
@@ -459,7 +522,7 @@ function ContractForm({ draft }) {
           kind="customers"
           row={{}}
           busy={saving}
-          error={customerError}
+
           close={() => setAdding(null)}
           run={saveCustomer}
           api={{
