@@ -1,3 +1,4 @@
+import users from './modules/users/users.routes.js';
 import signing from './modules/signing.js';
 import customers, { directory } from './modules/customers.js';
 import { requireAuth } from './middlewares/auth.js';
@@ -29,6 +30,7 @@ export function createApp() {
   });
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/users', users);
   app.use('/api/signing', signing);
   app.use('/api/contracts', contracts);
   app.use('/api/signatures', signatures);

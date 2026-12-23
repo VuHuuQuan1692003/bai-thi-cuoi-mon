@@ -31,6 +31,8 @@ export async function directory(uid) {
     'SELECT id,name,signer,email FROM customers WHERE user_id=? ORDER BY name,id',
     [uid],
   );
-  const users = await query('SELECT id,name FROM users WHERE pending_activation=0 ORDER BY name,id');
+  const users = await query(
+    'SELECT id,name FROM users WHERE pending_activation=0 AND locked=0 ORDER BY name,id',
+  );
   return { customers, users, emailConfigured: emailConfigured() };
 }

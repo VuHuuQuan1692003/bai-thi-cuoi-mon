@@ -1,0 +1,16 @@
+import { Router } from 'express';
+import { params } from '../shared.js';
+import { requireAuth } from '../../middlewares/auth.js';
+import { requireRole } from '../../middlewares/access.js';
+import { asyncHandler as wrap } from '../../utils/asyncHandler.js';
+import { validate } from '../../middlewares/validate.js';
+import * as schema from './users.schema.js';
+import c from './users.controller.js';
+const router = Router();
+router.use(requireAuth);
+router.put('/me/profile', validate({ body: schema.profile }), wrap(c.profile));
+router.put('/me/password', validate({ body: schema.password }), wrap(c.password));
+router.use(requireRole('admin'));
+router.get('/', validate({ query: schema.list }), wrap(c.list));
+router.patch('/:id', validate({ params, body: schema.change }), wrap(c.manage));
+export default router;
