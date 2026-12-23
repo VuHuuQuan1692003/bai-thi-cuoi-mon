@@ -1,0 +1,156 @@
+main:has(.signing-workspace) {
+  max-width: 1500px;
+}
+.signing-workspace {
+  display: grid;
+  grid-template-columns: clamp(340px, 32%, 430px) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+  margin-top: 16px;
+}
+.signing-workspace .signing-info {
+  padding: 20px;
+  min-width: 0;
+  font-size: 14px;
+}
+.signing-info .contract-document,
+.signing-info fieldset {
+  margin: 0;
+  min-width: 0;
+}
+.signing-info :is(h1, h2) {
+  font-size: 22px;
+  letter-spacing: -0.5px;
+  line-height: 1.3;
+  margin: 0;
+}
+.signing-info h3 {
+  font-size: 16px;
+  margin: 16px 0 6px;
+}
+.signing-info p {
+  color: #52677a;
+  margin: 10px 0;
+}
+.signing-info .line {
+  padding: 12px 0;
+}
+.signing-info .line strong {
+  font-size: 13px;
+  color: #08756d;
+}
+.signing-info details {
+  margin: 14px 0;
+  padding: 10px 12px;
+  background: #f4f8fa;
+  border-radius: 9px;
+}
+.signing-info summary {
+  font-weight: 600;
+}
+.signing-info button {
+  font-size: 13px;
+  padding: 8px 10px;
+}
+.signing-info .primary,
+.signing-info button.danger {
+  width: 100%;
+  font-size: 14px;
+  margin-top: 8px;
+}
+.signing-info input[type='checkbox'] {
+  accent-color: #08756d;
+  vertical-align: middle;
+  width: 16px;
+  height: 16px;
+}
+.signing-info #signature-pad {
+  border-top: 1px solid #dfe7ed;
+  margin: 16px 0 4px;
+  scroll-margin-top: 16px;
+}
+.signing-viewer {
+  position: sticky;
+  top: 16px;
+  min-width: 0;
+}
+.signing-viewer .pdf-preview {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 32px);
+  margin: 0;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 3px 8px #16364a04;
+}
+.preview-heading {
+  color: #08756d;
+}
+.preview-title {
+  flex: 1;
+  min-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #152f45;
+}
+.signing-viewer .preview-scroll {
+  max-height: none;
+  min-height: 0;
+  overscroll-behavior: contain;
+  padding: 0 14px 16px;
+  scrollbar-gutter: stable both-edges;
+}
+.signing-viewer .preview-scroll .pager {
+  background: #e5ebf1;
+}
+.signing-viewer .pdf-preview > .pager {
+  border-block: 1px solid #e4ebef;
+  background: #f7f9fb;
+}
+.signing-viewer .pdf-preview button {
+  min-height: 34px;
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.signing-viewer .pdf-preview button[data-icon-only] {
+  height: 34px;
+  width: 34px;
+  padding: 0;
+}
+.signing-viewer .signature-jumps {
+  max-height: 100px;
+  overflow: auto;
+  flex-shrink: 0;
+}
+.signing-viewer .pdf-preview > select {
+  width: calc(100% - 24px);
+  margin: 0 12px 10px;
+}
+.signing-viewer .pdf-preview > p {
+  padding: 14px;
+}
+@media (max-width: 820px) {
+  .signing-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .signing-viewer {
+    position: static;
+    grid-row: 1;
+  }
+  .signing-viewer .pdf-preview {
+    max-height: 78dvh;
+  }
+  .signing-viewer .preview-scroll {
+    padding-inline: 4px;
+    scrollbar-gutter: auto;
+    overscroll-behavior: auto;
+  }
+  .signing-workspace .signing-info {
+    padding: 16px;
+  }
+  .signing-viewer .preview-heading {
+    gap: 6px;
+  }
+}
