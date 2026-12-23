@@ -1,3 +1,4 @@
+import notifications from './modules/notifications/notifications.routes.js';
 import users from './modules/users/users.routes.js';
 import signing from './modules/signing.js';
 import customers, { directory } from './modules/customers.js';
@@ -30,6 +31,7 @@ export function createApp() {
   });
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/notifications', notifications);
   app.use('/api/users', users);
   app.use('/api/signing', signing);
   app.use('/api/contracts', contracts);

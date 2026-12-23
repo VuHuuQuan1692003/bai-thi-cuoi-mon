@@ -8,8 +8,8 @@ try {
   process.exit(1);
 }
 
-const { expire } = await import('./modules/contracts/lifecycle.js');
-const scan = () => expire().catch((e) => console.error('Deadline', e.code));
+const { checkDeadlines } = await import('./modules/contracts/lifecycle.js');
+const scan = () => checkDeadlines().catch((e) => console.error('Deadline', e.code));
 scan();
 setInterval(scan, 60000).unref();
 createApp().listen(env.port, () => {

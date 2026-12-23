@@ -1,0 +1,13 @@
+import { Router } from 'express';
+import { requireAuth } from '../../middlewares/auth.js';
+import { validate } from '../../middlewares/validate.js';
+import { asyncHandler as wrap } from '../../utils/asyncHandler.js';
+import { params } from '../shared.js';
+import { filters, batch } from './notifications.schema.js';
+import * as c from './notifications.controller.js';
+const router = Router();
+router.use(requireAuth);
+router.get('/', validate({ query: filters }), wrap(c.list));
+router.patch('/read-all', validate({ body: batch }), wrap(c.readAll));
+router.patch('/:id/read', validate({ params }), wrap(c.read));
+export default router;

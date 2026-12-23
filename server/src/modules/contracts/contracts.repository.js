@@ -36,7 +36,7 @@ export default {
       const row = await lock(db, uid, id, ['processing']);
       if (deadline <= new Date() || (row.deadline && deadline <= row.deadline))
         throw new AppError(400, 'DATE', 'Hạn mới phải sau hạn hiện tại và thời điểm hiện tại.');
-      await db.query('UPDATE contracts SET deadline=? WHERE id=?', [deadline, id]);
+      await db.query('UPDATE contracts SET deadline=?,deadline_reminded_at=NULL WHERE id=?', [deadline, id]);
       await event(
         db,
         id,
