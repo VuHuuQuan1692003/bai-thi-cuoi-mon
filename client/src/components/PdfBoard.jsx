@@ -1,3 +1,5 @@
+import { ChevronLeft, ChevronRight, PenLine, X } from 'lucide-react';
+import { toast } from '../toast';
 import { useEffect, useRef, useState } from 'react';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
@@ -14,6 +16,10 @@ export default function PdfBoard({
   zoom,
   focus,
 }) {
+  function report(message) {
+    fail(message);
+    toast.error(message);
+  }
   const canvas = useRef(null),
     drag = useRef(null);
   const [pdf, load] = useState(null),
@@ -31,7 +37,7 @@ export default function PdfBoard({
       const doc = await task.promise;
       if (live) load(doc);
     }
-    open().catch(() => live && fail('Không đọc được PDF. Hãy chọn tệp khác không có mật khẩu.'));
+    open().catch(() => live && report('Không đọc được PDF. Hãy chọn tệp khác không có mật khẩu.'));
     return () => {
       live = false;
       task?.destroy();
@@ -56,7 +62,7 @@ export default function PdfBoard({
         await task.promise;
         if (live) ready(size.width / size.height);
       })
-      .catch(() => live && fail('Không hiển thị được trang PDF'));
+      .catch(() => live && report('Không hiển thị được trang PDF'));
     return () => {
       live = false;
       task?.cancel();
@@ -78,15 +84,29 @@ export default function PdfBoard({
   return (
     <>
       <div className="pager">
-        <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-          ←
+        <button
+          type="button"
+          disabled={page <= 1}
+          onClick={() => setPage(page - 1)}
+          data-icon-only=""
+          title="Trang trước"
+          aria-label="Trang trước"
+        >
+          <ChevronLeft size={17} aria-hidden="true" />
         </button>
         Trang {page} / {pdf?.numPages || '…'}
-        <button type="button" disabled={!pdf || page >= pdf.numPages} onClick={() => setPage(page + 1)}>
-          →
+        <button
+          type="button"
+          disabled={!pdf || page >= pdf.numPages}
+          onClick={() => setPage(page + 1)}
+          data-icon-only=""
+          title="Trang sau"
+          aria-label="Trang sau"
+        >
+          <ChevronRight size={17} aria-hidden="true" />
         </button>
       </div>
-      {error ? <p className="error">{error}</p> : !ratio && <p>Đang mở PDF…</p>}
+      {!error && !ratio && <p>Đang mở PDF…</p>}
       <div
         className="paper"
         style={{
@@ -124,7 +144,8 @@ export default function PdfBoard({
                   title="Đến ô vẽ chữ ký"
                   onClick={() => document.getElementById('signature-pad')?.focus()}
                 >
-                  ✎ Ký tại đây
+                  <PenLine size={17} aria-hidden="true" />
+                  Ký tại đây
                 </button>
               );
             const index = parties.findIndex((p) => p.key === m.party);
@@ -154,8 +175,14 @@ export default function PdfBoard({
                 onLostPointerCapture={() => (drag.current = null)}
               >
                 <b>{party.signer || party.name || 'Bên ' + (index + 1)}</b>
-                <button type="button" aria-label="Xóa chân ký" onClick={() => remove(m.key)}>
-                  ×
+                <button
+                  type="button"
+                  onClick={() => remove(m.key)}
+                  data-icon-only=""
+                  title="Xóa chân ký"
+                  aria-label="Xóa chân ký"
+                >
+                  <X size={17} aria-hidden="true" />
                 </button>
               </div>
             );

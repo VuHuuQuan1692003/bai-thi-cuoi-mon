@@ -1,3 +1,5 @@
+import { UserPlus } from 'lucide-react';
+import { toast } from '../toast';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -7,7 +9,7 @@ export default function Register() {
   const { user, register } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: '', email: '', password: '' });
-  const [error, setError] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
 
   if (user) return <Navigate to="/" replace />;
@@ -16,13 +18,14 @@ export default function Register() {
 
   const onSubmit = async (e) => {
     e.preventDefault();
-    setError('');
+
     setSubmitting(true);
     try {
       await register(form);
       navigate('/');
+      toast.success('Đăng ký thành công.');
     } catch (err) {
-      setError(errorMessage(err));
+      toast.error(errorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -31,7 +34,7 @@ export default function Register() {
   return (
     <form className="card auth" onSubmit={onSubmit}>
       <h1>Đăng ký</h1>
-      {error && <p className="error">{error}</p>}
+
       <label>
         Tên
         <input name="name" value={form.name} onChange={onChange} required maxLength={100} autoFocus />
@@ -53,6 +56,7 @@ export default function Register() {
         />
       </label>
       <button type="submit" disabled={submitting}>
+        <UserPlus size={17} aria-hidden="true" />
         {submitting ? 'Đang tạo...' : 'Tạo tài khoản'}
       </button>
       <p className="muted">

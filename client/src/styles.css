@@ -176,8 +176,7 @@ button:disabled {
   background: #ffe7e9;
   color: #9b2539;
 }
-.line .done,
-[role='status'] {
+.line .done {
   color: #006854;
   background: #dcf7ec;
 }

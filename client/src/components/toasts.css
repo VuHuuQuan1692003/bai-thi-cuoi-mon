@@ -1,0 +1,68 @@
+.ink-toasts {
+  position: fixed;
+  z-index: 10000;
+  top: max(16px, env(safe-area-inset-top));
+  right: 16px;
+  width: min(390px, calc(100vw - 32px));
+  pointer-events: none;
+  display: grid;
+  gap: 10px;
+}
+.ink-toast {
+  --accent: #087454;
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 12px;
+  background: white;
+  color: #172b44;
+  border: 1px solid #dde4ec;
+  border-left: 4px solid var(--accent);
+  padding: 14px 10px 14px 16px;
+  border-radius: 12px;
+  box-shadow: 0 8px 30px #12274226;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.ink-toast-error {
+  --accent: #be303c;
+}
+.ink-toast-warning {
+  --accent: #a45908;
+}
+.ink-toast > span {
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: white;
+  border-radius: 50%;
+  height: 24px;
+  font-size: 18px;
+  font-weight: bold;
+}
+.ink-toast > button {
+  padding: 0;
+  background: transparent;
+  color: #51637a;
+  border: none;
+  font-size: 22px;
+  width: 32px;
+  height: 32px;
+  min-width: 0;
+}
+.ink-toast > button:hover {
+  background: #edf2f8;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ink-toast {
+    animation: toast-enter 0.18s ease-out;
+  }
+}
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}

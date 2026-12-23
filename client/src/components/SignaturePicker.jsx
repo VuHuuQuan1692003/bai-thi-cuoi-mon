@@ -1,3 +1,5 @@
+import { Star, PenLine, Eraser } from 'lucide-react';
+import { toast } from '../toast';
 import { useEffect, useState } from 'react';
 import signatures from '../api/signatures';
 import Ink from './Ink';
@@ -13,7 +15,10 @@ export function useSignatures(enabled) {
         if (live) setOptions({ samples });
       })
       .catch(() => {
-        if (live) setOptions({ samples: [], error: true });
+        if (live) {
+          toast.error('Không tải được mẫu. Bạn vẫn có thể vẽ chữ ký.');
+          setOptions({ samples: [], error: true });
+        }
       });
     return () => {
       live = false;
@@ -42,25 +47,29 @@ export default function SignaturePicker({ options, choice = {}, onChange }) {
           aria-pressed={!drawing}
           onClick={() => onChange({ ...choice, draw: false, id: samples[0].id })}
         >
+          <Star size={17} aria-hidden="true" />
           Chữ ký mặc định
         </button>
         <button type="button" aria-pressed={!!drawing} onClick={() => onChange({ ...choice, draw: true })}>
+          <PenLine size={17} aria-hidden="true" />
           Vẽ chữ ký
         </button>
       </div>
-      {error ? (
-        <small>Không tải được mẫu. Bạn vẫn có thể vẽ chữ ký.</small>
-      ) : (
-        !samples.length && <small>Chưa có mẫu. Bạn có thể tạo mẫu mặc định trong mục Chữ ký.</small>
-      )}
+      {!error && !samples.length && <small>Chưa có mẫu. Bạn có thể tạo mẫu mặc định trong mục Chữ ký.</small>}
       {drawing ? (
         <>
           <Ink
             lines={choice.lines || []}
             change={(update) => onChange((old) => ({ ...old, draw: true, lines: update(old?.lines || []) }))}
           />
-          <button type="button" onClick={() => onChange({ ...choice, lines: [] })}>
-            Vẽ lại
+          <button
+            type="button"
+            onClick={() => onChange({ ...choice, lines: [] })}
+            data-icon-only=""
+            title="Vẽ lại"
+            aria-label="Vẽ lại"
+          >
+            <Eraser size={17} aria-hidden="true" />
           </button>
         </>
       ) : (
