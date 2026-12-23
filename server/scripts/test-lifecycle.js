@@ -5,6 +5,7 @@ import { PDFDocument } from 'pdf-lib';
 import { createApp } from '../src/app.js';
 import { pool, execute, query } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
+import { checkDeadlines } from '../src/modules/contracts/lifecycle.js';
 import { mailer } from '../src/modules/invitations.js';
 assert.notEqual(env.nodeEnv, 'production');
 mailer.ready = () => true;
@@ -91,6 +92,19 @@ try {
   assert.equal(internalRow.status, 'processing');
   assert.equal(internalRow.fee_recorded, 1);
   const viaContact = await create(false, [known]);
+  const feed = (uid, suffix = '') => api(uid, 'GET', 'notifications' + suffix, undefined, 200);
+  const first = await feed(guest);
+  assert.equal(first.unread, 2);
+  assert(first.rows.every((n) => n.action === 'started' && !n.owner));
+  assert.equal((await feed(other)).total, 0);
+  await api(other, 'PATCH', 'notifications/' + first.rows[0].id + '/read', {}, 404);
+  await api(guest, 'PATCH', 'notifications/' + first.rows[0].id + '/read', {}, 204);
+  assert.equal((await feed(guest, '?unread=1')).total, 1);
+  await api(guest, 'PATCH', 'notifications/read-all', { through: first.latest }, 204);
+  assert.equal((await feed(guest)).unread, 0);
+  await checkDeadlines();
+  await checkDeadlines();
+  assert.equal((await feed(guest, '?unread=1')).rows.filter((r) => r.action === 'due').length, 2);
   const inbox = await api(guest, 'GET', 'signing', undefined, 200);
   assert.equal(inbox.total, 2);
   assert(inbox.rows.every((r) => r.needs_signature && r.internal_at && !r.sent_at));
@@ -111,6 +125,14 @@ try {
   );
   await api(guest, 'POST', 'signing/' + viaContact + '/reject', { reason: 'Test' }, 204);
   await api(owner, 'POST', 'signing/' + viaContact + '/resend', {}, 404);
+  const ownerFeed = await feed(owner);
+  assert.deepEqual(
+    ownerFeed.rows.map((n) => n.action),
+    ['rejected', 'completed', 'signed'],
+  );
+  assert.equal(ownerFeed.rows[0].detail, 'Test');
+  assert(ownerFeed.rows.every((n) => n.owner));
+  assert.equal((await feed(guest)).rows[0].action, 'rejected');
   const saved = await create(false, [direct, fresh]);
   assert.equal(mailCount, 0);
   assert.equal((await query('SELECT id FROM users WHERE email=?', [newEmail])).length, 0);
@@ -194,6 +216,12 @@ try {
     { status: 'cancelled', reason: 'Test' },
     204,
   );
+  const updates = await feed(guest, '?limit=25');
+  for (const kind of ['expired', 'extended', 'cancelled', 'completed'])
+    assert(
+      updates.rows.some((n) => n.action === kind),
+      kind,
+    );
   const signed = await create();
   await api(guest, 'POST', 'signing/' + signed, { strokes: sign.strokes }, 400);
   await api(guest, 'POST', 'signing/' + signed, sign, 204);

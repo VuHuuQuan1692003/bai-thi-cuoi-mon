@@ -52,3 +52,12 @@ PUT đầy đủ thay thế danh sách tài liệu trong một transaction. Tả
 Chi tiết hợp đồng trả thêm `{"files":[{"id":2,"name":"demo.pdf"}],"tags":[1],"unit_price":5000,"signed_at":null}`. Sau khi ký không sửa, xóa hoặc ký lại. Tổng phí bao gồm hợp đồng đã xóa.
 
 Ví dụ lỗi 409 `{"error":{"code":"SIGNED","message":"Hợp đồng đã ký, không thể thay đổi"}}`. Dữ liệu sai trả 400 có thể kèm error.details dạng mảng {path,message}. JWT thiếu hoặc hết hạn trả 401, sai vai trò 403, thiếu tài nguyên hoặc khác chủ 404.
+
+## Thông báo hợp đồng
+
+Migration 013 lưu trạng thái đọc theo người nhận, liên kết đến sự kiện hợp đồng. Không tạo lại lịch sử trước migration. Các route dùng requireAuth → validate → controller và giới hạn theo tài khoản trong JWT.
+
+- GET /api/notifications?page=1&limit=10&unread=0 trả rows, page, total, unread và latest. Dùng unread=1 để lọc chưa đọc. limit tối đa 25.
+- PATCH /api/notifications/:id/read đánh dấu một mục, trả 204 hoặc 404 nếu không thuộc tài khoản.
+- PATCH /api/notifications/read-all nhận JSON {"through":123} với giá trị latest từ danh sách. Thông báo có ID mới hơn vẫn chưa đọc.
+- Máy chủ quét hạn ký khi khởi động và mỗi phút, nhắc người chưa ký một lần trong 24 giờ cuối. Gia hạn đặt lại mốc nhắc.
